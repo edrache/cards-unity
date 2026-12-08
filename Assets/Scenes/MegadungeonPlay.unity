@@ -395,7 +395,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.PrototypeHud
   dungeonCamera: {fileID: 256733297}
-  door: {fileID: 0}
   interactionPanel: {fileID: 801169998}
   interactionMessage: {fileID: 1053068392}
   timingDial: {fileID: 515101402}
@@ -1642,184 +1641,6 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: Lantern
---- !u!43 &1048063538
-Mesh:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 12
-  m_SubMeshes:
-  - serializedVersion: 2
-    firstByte: 0
-    indexCount: 0
-    topology: 0
-    baseVertex: 0
-    firstVertex: 0
-    vertexCount: 0
-    localAABB:
-      m_Center: {x: 0, y: 0, z: 0}
-      m_Extent: {x: 0, y: 0, z: 0}
-  m_Shapes:
-    vertices: []
-    shapes: []
-    channels: []
-    fullWeights: []
-  m_BindPose: []
-  m_BoneNameHashes: 
-  m_RootBoneNameHash: 0
-  m_BonesAABB: []
-  m_VariableBoneCountWeights:
-    m_Data: 
-  m_MeshCompression: 0
-  m_IsReadable: 1
-  m_KeepVertices: 1
-  m_KeepIndices: 1
-  m_IndexFormat: 0
-  m_IndexBuffer: 
-  m_VertexData:
-    serializedVersion: 3
-    m_VertexCount: 0
-    m_Channels:
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 3
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    m_DataSize: 0
-    _typelessdata: 
-  m_CompressedMesh:
-    m_Vertices:
-      m_NumItems: 0
-      m_Range: 0
-      m_Start: 0
-      m_Data: 
-      m_BitSize: 0
-    m_UV:
-      m_NumItems: 0
-      m_Range: 0
-      m_Start: 0
-      m_Data: 
-      m_BitSize: 0
-    m_Normals:
-      m_NumItems: 0
-      m_Range: 0
-      m_Start: 0
-      m_Data: 
-      m_BitSize: 0
-    m_Tangents:
-      m_NumItems: 0
-      m_Range: 0
-      m_Start: 0
-      m_Data: 
-      m_BitSize: 0
-    m_Weights:
-      m_NumItems: 0
-      m_Data: 
-      m_BitSize: 0
-    m_NormalSigns:
-      m_NumItems: 0
-      m_Data: 
-      m_BitSize: 0
-    m_TangentSigns:
-      m_NumItems: 0
-      m_Data: 
-      m_BitSize: 0
-    m_FloatColors:
-      m_NumItems: 0
-      m_Range: 0
-      m_Start: 0
-      m_Data: 
-      m_BitSize: 0
-    m_BoneIndices:
-      m_NumItems: 0
-      m_Data: 
-      m_BitSize: 0
-    m_Triangles:
-      m_NumItems: 0
-      m_Data: 
-      m_BitSize: 0
-    m_UVInfo: 0
-  m_LocalAABB:
-    m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0, y: 0, z: 0}
-  m_MeshUsageFlags: 0
-  m_CookingOptions: 30
-  m_BakedConvexCollisionMesh: 
-  m_BakedTriangleCollisionMesh: 
-  'm_MeshMetrics[0]': 1
-  'm_MeshMetrics[1]': 1
-  m_MeshOptimizationFlags: 1
-  m_StreamData:
-    serializedVersion: 2
-    offset: 0
-    size: 0
-    path: 
-  m_MeshLodInfo:
-    serializedVersion: 2
-    m_LodSelectionCurve:
-      serializedVersion: 1
-      m_LodSlope: 0
-      m_LodBias: 0
-    m_NumLevels: 1
-    m_SubMeshes:
-    - serializedVersion: 2
-      m_Levels:
-      - serializedVersion: 1
-        m_IndexStart: 0
-        m_IndexCount: 0
 --- !u!1 &1053068389
 GameObject:
   m_ObjectHideFlags: 0
@@ -2291,6 +2112,184 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!43 &1528409934
+Mesh:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  serializedVersion: 12
+  m_SubMeshes:
+  - serializedVersion: 2
+    firstByte: 0
+    indexCount: 0
+    topology: 0
+    baseVertex: 0
+    firstVertex: 0
+    vertexCount: 0
+    localAABB:
+      m_Center: {x: 0, y: 0, z: 0}
+      m_Extent: {x: 0, y: 0, z: 0}
+  m_Shapes:
+    vertices: []
+    shapes: []
+    channels: []
+    fullWeights: []
+  m_BindPose: []
+  m_BoneNameHashes: 
+  m_RootBoneNameHash: 0
+  m_BonesAABB: []
+  m_VariableBoneCountWeights:
+    m_Data: 
+  m_MeshCompression: 0
+  m_IsReadable: 1
+  m_KeepVertices: 1
+  m_KeepIndices: 1
+  m_IndexFormat: 0
+  m_IndexBuffer: 
+  m_VertexData:
+    serializedVersion: 3
+    m_VertexCount: 0
+    m_Channels:
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 3
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    m_DataSize: 0
+    _typelessdata: 
+  m_CompressedMesh:
+    m_Vertices:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_UV:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Normals:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Tangents:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Weights:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_NormalSigns:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_TangentSigns:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_FloatColors:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_BoneIndices:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Triangles:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_UVInfo: 0
+  m_LocalAABB:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0, y: 0, z: 0}
+  m_MeshUsageFlags: 0
+  m_CookingOptions: 30
+  m_BakedConvexCollisionMesh: 
+  m_BakedTriangleCollisionMesh: 
+  'm_MeshMetrics[0]': 1
+  'm_MeshMetrics[1]': 1
+  m_MeshOptimizationFlags: 1
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_MeshLodInfo:
+    serializedVersion: 2
+    m_LodSelectionCurve:
+      serializedVersion: 1
+      m_LodSlope: 0
+      m_LodBias: 0
+    m_NumLevels: 1
+    m_SubMeshes:
+    - serializedVersion: 2
+      m_Levels:
+      - serializedVersion: 1
+        m_IndexStart: 0
+        m_IndexCount: 0
 --- !u!1 &1531477684
 GameObject:
   m_ObjectHideFlags: 0
@@ -2469,6 +2468,8 @@ GameObject:
   - component: {fileID: 1592360751}
   - component: {fileID: 1592360756}
   - component: {fileID: 1592360757}
+  - component: {fileID: 1592360759}
+  - component: {fileID: 1592360758}
   m_Layer: 0
   m_Name: Delver
   m_TagString: Untagged
@@ -2505,8 +2506,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.PrototypePlayer
   actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  door: {fileID: 0}
-  hud: {fileID: 493980829}
   moveSpeed: 3.2
 --- !u!58 &1592360753
 CircleCollider2D:
@@ -2629,6 +2628,65 @@ MonoBehaviour:
   rig: {fileID: 1272089937}
   leftHand: {fileID: 1418289632}
   rightHand: {fileID: 240412987}
+--- !u!114 &1592360758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1592360750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f21ff0169a2f344b188f94b9882f6227, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DoorOperator
+  hud: {fileID: 493980829}
+  searchRadius: 2
+--- !u!114 &1592360759
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1592360750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 239aab21a7d094d1f84e814c92e60c46, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.KeyRing
+  countLabel: {fileID: 1758820805}
+  startingKeys: 0
+--- !u!1 &1602078429
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1602078430}
+  m_Layer: 0
+  m_Name: Dungeon Content
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1602078430
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602078429}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1611196366}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1611196365
 GameObject:
   m_ObjectHideFlags: 0
@@ -2662,6 +2720,7 @@ Transform:
   - {fileID: 2026328701}
   - {fileID: 6872000002}
   - {fileID: 3968899412954729418}
+  - {fileID: 1602078430}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1611196367
@@ -2719,8 +2778,25 @@ MonoBehaviour:
   walls: {fileID: 7439626566512036488}
   floorTile: {fileID: 11400000, guid: 7be5e9915188847e092910d49eb7933e, type: 2}
   wallTile: {fileID: 11400000, guid: c0ba4ee117a8e42b4a97decf32c3c32a, type: 2}
+  tilesPerCell: 2
   player: {fileID: 1592360755}
   startItem: {fileID: 2026328701}
+  doorVariants:
+  - prefab: {fileID: 0}
+    weight: 30
+  - prefab: {fileID: 6987470465883207556, guid: 9a8bc91802dfe4e5ca2ecd96795deed4, type: 3}
+    weight: 20
+  - prefab: {fileID: 3558792499959106790, guid: 7591b596164564fca959c4a01cebb380, type: 3}
+    weight: 30
+  - prefab: {fileID: 3464899403294843308, guid: b9bc54f83a3174f1eab09d18d4bc98d1, type: 3}
+    weight: 10
+  - prefab: {fileID: 1619362273740143130, guid: 3a33875efc9274c22babac3ae5daa05f, type: 3}
+    weight: 6
+  - prefab: {fileID: 227580249244287216, guid: da79b69dacc674dc98785fbb9db6b154, type: 3}
+    weight: 4
+  keyPrefab: {fileID: 1366817436983316167, guid: 38b934be2e5b14836a97ca6ddb05d291, type: 3}
+  keyCount: 8
+  contentRoot: {fileID: 1602078430}
 --- !u!1 &1664819165
 GameObject:
   m_ObjectHideFlags: 0
@@ -2891,6 +2967,85 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1758820803
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1758820804}
+  - component: {fileID: 1758820806}
+  - component: {fileID: 1758820805}
+  m_Layer: 0
+  m_Name: Keys Count
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1758820804
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1758820803}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1775221360}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 66, y: -89}
+  m_SizeDelta: {x: 106, y: 24}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1758820805
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1758820803}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.9411765, g: 0.69803923, b: 0.39607844, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FontData:
+    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+    m_FontSize: 14
+    m_FontStyle: 0
+    m_BestFit: 0
+    m_MinSize: 10
+    m_MaxSize: 40
+    m_Alignment: 3
+    m_AlignByGeometry: 0
+    m_RichText: 1
+    m_HorizontalOverflow: 0
+    m_VerticalOverflow: 0
+    m_LineSpacing: 1
+  m_Text: 'Keys: 0'
+--- !u!222 &1758820806
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1758820803}
+  m_CullTransparentMesh: 1
 --- !u!1 &1775221359
 GameObject:
   m_ObjectHideFlags: 0
@@ -2926,12 +3081,13 @@ RectTransform:
   - {fileID: 914507531}
   - {fileID: 667434218}
   - {fileID: 1121728428}
+  - {fileID: 1758820804}
   m_Father: {fileID: 493980833}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 24, y: -108}
-  m_SizeDelta: {x: 230, y: 81}
+  m_SizeDelta: {x: 230, y: 104}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1775221361
 MonoBehaviour:
@@ -3664,6 +3820,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.CameraFollow
   target: {fileID: 1592360755}
   smoothTime: 0.12
+  zoom: 4.65
+  scrollWheelZoom: 1
+  scrollStep: 0.12
 --- !u!4 &213251434679077887
 Transform:
   m_ObjectHideFlags: 0
@@ -3714,9 +3873,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.2D.Runtime::UnityEngine.Rendering.Universal.ShadowCaster2D
   m_ShadowGroup: 0
-  m_Priority: 0
+  m_Priority: 1
   m_ComponentVersion: 5
-  m_HasRenderer: 0
+  m_HasRenderer: 1
   m_UseRendererSilhouette: 1
   m_CastsShadows: 1
   m_SelfShadows: 0
@@ -3734,7 +3893,7 @@ MonoBehaviour:
     rid: 5543114397944643585
   m_ShadowCastingSource: 2
   m_ShadowMesh:
-    m_Mesh: {fileID: 1048063538}
+    m_Mesh: {fileID: 1528409934}
     m_LocalBounds:
       m_Center: {x: 0, y: 0, z: 0}
       m_Extent: {x: 0, y: 0, z: 0}
@@ -3745,9 +3904,9 @@ MonoBehaviour:
     m_InitialTrim: 0
   m_CastingOption: 1
   m_PreviousTrimEdge: 0
-  m_PreviousEdgeProcessing: -1
-  m_PreviousShadowCastingSource: -1
-  m_PreviousShadowShape2DSource: {fileID: 0}
+  m_PreviousEdgeProcessing: 1
+  m_PreviousShadowCastingSource: 2
+  m_PreviousShadowShape2DSource: {fileID: 3779408014564368061}
   references:
     version: 2
     RefIds:
@@ -3794,153 +3953,9 @@ CompositeCollider2D:
   m_EdgeRadius: 0
   m_ColliderPaths:
   - m_Collider: {fileID: 4082506477406891709}
-    m_ColliderPaths:
-    - - X: 60010000
-        Y: -35004140
-      - X: 60010000
-        Y: 35004140
-      - X: 60004144
-        Y: 35010000
-      - X: -55004144
-        Y: 35010000
-      - X: -55010000
-        Y: 35004140
-      - X: -55010000
-        Y: -35004140
-      - X: -55004144
-        Y: -35010000
-      - X: 60004144
-        Y: -35010000
-    - - X: -49990000
-        Y: -29990000
-      - X: -49990000
-        Y: 29990000
-      - X: 9990000
-        Y: 29990000
-      - X: 9990000
-        Y: 9995858
-      - X: 9995858
-        Y: 9990000
-      - X: 15004141
-        Y: 9990000
-      - X: 15010000
-        Y: 9995858
-      - X: 15010000
-        Y: 29990000
-      - X: 34990000
-        Y: 29990000
-      - X: 34990000
-        Y: 9995858
-      - X: 34995860
-        Y: 9990000
-      - X: 40004144
-        Y: 9990000
-      - X: 40010000
-        Y: 9995858
-      - X: 40010000
-        Y: 14990000
-      - X: 45004144
-        Y: 14990000
-      - X: 45010000
-        Y: 14995859
-      - X: 45010000
-        Y: 20004142
-      - X: 45004144
-        Y: 20010000
-      - X: 40010000
-        Y: 20010000
-      - X: 40010000
-        Y: 29990000
-      - X: 54990000
-        Y: 29990000
-      - X: 54990000
-        Y: -29990000
-      - X: 15010000
-        Y: -29990000
-      - X: 15010000
-        Y: -4995858
-      - X: 15004141
-        Y: -4990000
-      - X: 9995858
-        Y: -4990000
-      - X: 9990000
-        Y: -4995858
-      - X: 9990000
-        Y: -29990000
-    - - X: -19990000
-        Y: -4141
-      - X: -19990000
-        Y: 20004142
-      - X: -19995858
-        Y: 20010000
-      - X: -25004142
-        Y: 20010000
-      - X: -25010000
-        Y: 20004142
-      - X: -25010000
-        Y: 5010000
-      - X: -40004144
-        Y: 5010000
-      - X: -40010000
-        Y: 5004142
-      - X: -40010000
-        Y: -4141
-      - X: -40004144
-        Y: -10000
-      - X: -19995858
-        Y: -10000
-    - - X: 40010000
-        Y: -20004142
-      - X: 40010000
-        Y: -4995858
-      - X: 40004144
-        Y: -4990000
-      - X: 34995860
-        Y: -4990000
-      - X: 34990000
-        Y: -4995858
-      - X: 34990000
-        Y: -20004142
-      - X: 34995860
-        Y: -20010000
-      - X: 40004144
-        Y: -20010000
+    m_ColliderPaths: []
   m_CompositePaths:
-    m_Paths:
-    - - {x: 6.0003853, y: -3.501}
-      - {x: 6.0003853, y: 3.501}
-      - {x: -5.501, y: 3.5003848}
-      - {x: -5.5003853, y: -3.501}
-    - - {x: 5.499, y: -2.9989707}
-      - {x: 1.501, y: -2.9989707}
-      - {x: 1.5003848, y: -0.4990001}
-      - {x: 0.999, y: -0.499615}
-      - {x: 0.9989706, y: -2.999}
-      - {x: -4.999, y: -2.9989707}
-      - {x: -4.9989705, y: 2.999}
-      - {x: 0.999, y: 2.9989707}
-      - {x: 0.99961513, y: 0.99900013}
-      - {x: 1.501, y: 0.999615}
-      - {x: 1.5010294, y: 2.999}
-      - {x: 3.499, y: 2.9989707}
-      - {x: 3.4996152, y: 0.99900013}
-      - {x: 4.001, y: 0.999615}
-      - {x: 4.001029, y: 1.4990001}
-      - {x: 4.501, y: 1.4996151}
-      - {x: 4.5003853, y: 2.001}
-      - {x: 4.001, y: 2.0010295}
-      - {x: 4.0010295, y: 2.999}
-      - {x: 5.499, y: 2.9989707}
-    - - {x: -1.9996152, y: -0.001}
-      - {x: -1.9996152, y: 2.001}
-      - {x: -2.501, y: 2.000385}
-      - {x: -2.5010295, y: 0.501}
-      - {x: -4.001, y: 0.5003849}
-      - {x: -4.0003853, y: -0.001}
-    - - {x: 4.0003853, y: -2.001}
-      - {x: 4.0003853, y: -0.4990001}
-      - {x: 3.499, y: -0.499615}
-      - {x: 3.4996152, y: -2.001}
+    m_Paths: []
   m_VertexDistance: 0.001
   m_OffsetDistance: 0.00005
   m_UseDelaunayMesh: 0
