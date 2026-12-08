@@ -35,6 +35,14 @@ namespace OsrDungeon
                 transform.position = TargetPosition();
         }
 
+        /// <summary>Jumps to the target at once (after a teleport) instead of panning there.</summary>
+        public void Snap()
+        {
+            velocity = Vector3.zero;
+            if (target != null)
+                transform.position = TargetPosition();
+        }
+
         private void LateUpdate()
         {
             if (scrollWheelZoom && Mouse.current != null && Application.isFocused)

@@ -44,10 +44,14 @@ namespace OsrDungeon
         [Tooltip("Unlit sprite material, so flames show in the dark.")]
         [SerializeField] private Material flameMaterial;
 
-        [Header("Light")]
+        [Header("Light (keep it above the lantern's: any fire outshines it)")]
         [SerializeField] private Color lightColor = new Color(1f, 0.6f, 0.25f);
-        [SerializeField, Min(0f)] private float lightIntensity = 1.2f;
-        [SerializeField, Min(0.1f)] private float lightRadius = 2.5f;
+        [Tooltip("Full-strength intensity of one fire light (a 2×2 block of burning cells, or a burning creature).")]
+        [SerializeField, Min(0f)] private float lightIntensity = 1.6f;
+        [Tooltip("Full-strength outer radius in world units.")]
+        [SerializeField, Min(0.1f)] private float lightRadius = 5f;
+        [Tooltip("Radius of the fully bright core in world units.")]
+        [SerializeField, Min(0f)] private float lightInnerRadius = 0.8f;
 
         [Header("Sounds (one variant is picked at random)")]
         [SerializeField] private AudioClip[] igniteSounds = new AudioClip[0];
@@ -80,6 +84,7 @@ namespace OsrDungeon
         public Color LightColor => lightColor;
         public float LightIntensity => lightIntensity;
         public float LightRadius => lightRadius;
+        public float LightInnerRadius => lightInnerRadius;
         public AudioClip[] IgniteSounds => igniteSounds;
         public AudioClip BurningLoop => burningLoop;
         public int LoopFullAtCells => loopFullAtCells;

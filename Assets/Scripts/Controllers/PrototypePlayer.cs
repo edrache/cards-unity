@@ -14,6 +14,8 @@ namespace OsrDungeon
         [SerializeField] private RubbleClimb[] climbs = new RubbleClimb[0];
         [Tooltip("Tripwires the delver can step over with Interact.")]
         [SerializeField] private Tripwire[] tripwires = new Tripwire[0];
+        [Tooltip("Levers the delver can pull with Interact.")]
+        [SerializeField] private Lever[] levers = new Lever[0];
 
         private Rigidbody2D body;
         private DelverHands hands;
@@ -21,6 +23,8 @@ namespace OsrDungeon
         private DoorOperator doors;
         private DelverFall fall;
         private DelverHold hold;
+        private DelverTeleport teleport;
+        private string pullPrompt;
         private InputAction move;
         private InputAction interact;
         private Vector2 movement;
@@ -39,8 +43,10 @@ namespace OsrDungeon
             doors = GetComponent<DoorOperator>();
             TryGetComponent(out fall);
             TryGetComponent(out hold);
+            TryGetComponent(out teleport);
             move = actions.FindAction("Player/Move", throwIfNotFound: true).Clone();
             interact = actions.FindAction("Player/Interact", throwIfNotFound: true).Clone();
+            pullPrompt = $"{interact.GetBindingDisplayString()}  Pull the lever";
         }
 
         private void OnEnable()
@@ -110,6 +116,19 @@ namespace OsrDungeon
                 return;
             }
 
+            // A lever in reach takes the press before doors and the pole.
+            Lever lever = LeverInReach(pointerInput && pressed);
+            if (lever != null)
+            {
+                reticle.Offer(pullPrompt, true, PointerReticle.PriorityAction);
+                if (pressed && lever.Pull(gameObject, hold))
+                {
+                    movement = Vector2.zero;
+                    hands.PreviewPole(false);
+                    return;
+                }
+            }
+
             bool requireAim = aim.HasPointer && !(interact.activeControl?.device is Gamepad);
             bool aimedAtDoor = doors.UpdateFocus(requireAim);
             hands.PreviewPole(!pointerFree && !aimedAtDoor);
@@ -120,7 +139,30 @@ namespace OsrDungeon
                 hands.UsePoleAtPointer();
         }
 
-        private bool IsHeld => (fall != null && fall.IsBusy) || (hold != null && hold.IsBusy);
+        private bool IsHeld => (fall != null && fall.IsBusy) || (hold != null && hold.IsBusy) || (teleport != null && teleport.IsBusy);
+
+        /// <summary>The nearest lever in reach that is not being pulled; a mouse press must be aimed at it.</summary>
+        private Lever LeverInReach(bool requirePointer)
+        {
+            Lever nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (Lever lever in levers)
+            {
+                if (lever == null || !lever.isActiveAndEnabled || lever.IsPulling || !lever.IsInReach(body.position))
+                    continue;
+                if (requirePointer && !lever.IsUnderPointer(aim.PointerWorld))
+                    continue;
+
+                float distance = ((Vector2)lever.transform.position - body.position).sqrMagnitude;
+                if (distance < best)
+                {
+                    best = distance;
+                    nearest = lever;
+                }
+            }
+
+            return nearest;
+        }
 
         private bool TryStepOverWire(bool pointerInput)
         {

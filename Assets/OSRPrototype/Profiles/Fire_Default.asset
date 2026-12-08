@@ -41,8 +41,9 @@ MonoBehaviour:
   scorch: {fileID: 21300000, guid: 662486f0dc2ae41468ac239ecf4a2f94, type: 3}
   flameMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
   lightColor: {r: 1, g: 0.6, b: 0.25, a: 1}
-  lightIntensity: 1.2
-  lightRadius: 2.5
+  lightIntensity: 1.6
+  lightRadius: 5
+  lightInnerRadius: 0.8
   igniteSounds:
   - {fileID: 8300000, guid: c657f50d2323c49cd828ad79e54eafb7, type: 3}
   - {fileID: 8300000, guid: 51b6ccaf8687847679d084677c8936fb, type: 3}

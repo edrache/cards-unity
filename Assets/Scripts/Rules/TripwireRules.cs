@@ -35,6 +35,13 @@ namespace OsrDungeon
             return true;
         }
 
+        /// <summary>Back to an armed wire; a pending shot is dropped.</summary>
+        public void Reset()
+        {
+            State = WireState.Armed;
+            firesAt = 0;
+        }
+
         /// <summary>Returns true exactly once: on the update when the bolts fire.</summary>
         public bool Update(double now)
         {

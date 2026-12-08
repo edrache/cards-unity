@@ -72,6 +72,28 @@ namespace OsrDungeon
         [Header("Fall")]
         [SerializeField, Min(0.05f)] private float fadeDuration = 0.6f;
 
+        [Header("Teleport")]
+        [Tooltip("Seconds the body takes to shrink into a streak and vanish.")]
+        [SerializeField, Min(0.01f)] private float teleportVanish = 0.15f;
+        [Tooltip("Seconds the body takes to grow back at the destination.")]
+        [SerializeField, Min(0.01f)] private float teleportAppear = 0.2f;
+        [Tooltip("Width of the body at full vanish, relative to its normal width.")]
+        [SerializeField, Range(0f, 1f)] private float teleportStreakWidth = 0.1f;
+        [Tooltip("Height of the body at full vanish, relative to its normal height.")]
+        [SerializeField, Range(0.5f, 3f)] private float teleportStreakHeight = 1.5f;
+        [SerializeField, Range(0, 40)] private int teleportSparks = 10;
+        [Tooltip("World units per second the sparks fly out.")]
+        [SerializeField, Min(0f)] private float teleportSparkSpeed = 2.5f;
+        [SerializeField, Min(0.01f)] private float teleportSparkLife = 0.3f;
+        [SerializeField] private Sprite teleportSpark;
+        [Tooltip("Sprite-Unlit material, so sparks shine in the dark.")]
+        [SerializeField] private Material teleportFlashMaterial;
+        [SerializeField] private Color teleportFlashColor = new Color(0.75f, 0.85f, 1f, 1f);
+        [SerializeField, Min(0f)] private float teleportFlashRadius = 2.5f;
+        [SerializeField, Min(0f)] private float teleportFlashIntensity = 2f;
+        [Tooltip("Played when the delver vanishes.")]
+        [SerializeField] private AudioClip[] teleportSounds = new AudioClip[0];
+
         [Header("Doors")]
         [Tooltip("How long the press must be held after closing a door to bar it.")]
         [SerializeField, Min(0.1f)] private float barHoldDuration = 0.9f;
@@ -142,6 +164,20 @@ namespace OsrDungeon
         public Color DownTint => downTint;
         public Color HitFlash => hitFlash;
         public float FadeDuration => fadeDuration;
+
+        public float TeleportVanish => teleportVanish;
+        public float TeleportAppear => teleportAppear;
+        public float TeleportStreakWidth => teleportStreakWidth;
+        public float TeleportStreakHeight => teleportStreakHeight;
+        public int TeleportSparks => teleportSparks;
+        public float TeleportSparkSpeed => teleportSparkSpeed;
+        public float TeleportSparkLife => teleportSparkLife;
+        public Sprite TeleportSpark => teleportSpark;
+        public Material TeleportFlashMaterial => teleportFlashMaterial;
+        public Color TeleportFlashColor => teleportFlashColor;
+        public float TeleportFlashRadius => teleportFlashRadius;
+        public float TeleportFlashIntensity => teleportFlashIntensity;
+        public AudioClip[] TeleportSounds => teleportSounds;
 
         public float BarHoldDuration => barHoldDuration;
         public float TapDuration => tapDuration;

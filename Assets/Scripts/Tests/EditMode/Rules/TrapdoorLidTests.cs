@@ -98,5 +98,39 @@ namespace OsrDungeon.Rules.Tests
 
             Assert.That(lid.DropsWeight, Is.True);
         }
+
+        [Test]
+        public void Reset_FromAjar_Closed()
+        {
+            var lid = new TrapdoorLid();
+            lid.Fall();
+            lid.Reset();
+
+            Assert.That(lid.State, Is.EqualTo(LidState.Closed));
+            Assert.That(lid.IsOpenHole, Is.False);
+        }
+
+        [Test]
+        public void Reset_FromJammed_ClosedAndDropsWeight()
+        {
+            var lid = new TrapdoorLid();
+            lid.StrikeHinge();
+            lid.Reset();
+
+            Assert.That(lid.State, Is.EqualTo(LidState.Closed));
+            Assert.That(lid.DropsWeight, Is.True);
+        }
+
+        [Test]
+        public void Reset_FromSwungOpen_StaysClosedAfterOldCloseTime()
+        {
+            var lid = new TrapdoorLid();
+            lid.Strike(0);
+            lid.Reset();
+            lid.Update(5);
+
+            Assert.That(lid.State, Is.EqualTo(LidState.Closed));
+            Assert.That(lid.Strike(6), Is.EqualTo(LidResponse.SwungOpen));
+        }
     }
 }

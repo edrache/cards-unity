@@ -10,7 +10,7 @@ namespace OsrDungeon
     /// the lantern is close enough to light it.
     /// </summary>
     [RequireComponent(typeof(BoxCollider2D))]
-    public sealed class Tripwire : MonoBehaviour
+    public sealed class Tripwire : MonoBehaviour, IResettable
     {
         private const float StepOverReach = 0.35f;
         private const float BoltFlightTime = 0.12f;
@@ -72,6 +72,22 @@ namespace OsrDungeon
                 Fire();
 
             AnimateBolts();
+        }
+
+        /// <summary>Armed again: bolts back in their holes, the wire whole (it shows again through the light).</summary>
+        public void ResetToStart()
+        {
+            rules.Reset();
+            firedAt = double.NegativeInfinity;
+            foreach (SpriteRenderer bolt in bolts)
+            {
+                if (bolt != null)
+                    bolt.enabled = false;
+            }
+
+            if (cutWire != null)
+                cutWire.enabled = false;
+            UpdateVisibility();
         }
 
         /// <summary>Whether a pole strike at <paramref name="point"/> catches the wire.</summary>

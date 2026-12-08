@@ -30,6 +30,7 @@ namespace OsrDungeon
         private DelverAim aim;
         private DelverFall fall;
         private DelverHold hold;
+        private DelverTeleport teleport;
         private Trapdoor jammedIn;
         private SpriteRenderer poleOnFloor;
         private InputAction lanternAction;
@@ -48,10 +49,15 @@ namespace OsrDungeon
         private string feedback;
         private double feedbackUntil;
         private string urgentHint = string.Empty;
+        private Coroutine flight;
 
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
         public bool LanternInFlight { get; private set; }
+        /// <summary>The pole is out of the hands: on the floor or jammed in a hinge.</summary>
+        public bool PoleLying => !HoldsPole && loosePole != null && loosePole.activeSelf;
+        public Vector2 LoosePolePosition => loosePole.transform.position;
+        public Vector2 LanternPosition => lantern.position;
         // Trap and far alcove are optional: generated dungeons do not contain them yet.
         // Elements disable themselves when their profile is missing; treat them as absent.
         private bool PlateActive => trap != null && trap.isActiveAndEnabled;
@@ -69,6 +75,7 @@ namespace OsrDungeon
             body = GetComponent<Rigidbody2D>();
             TryGetComponent(out fall);
             TryGetComponent(out hold);
+            TryGetComponent(out teleport);
             aim = GetComponent<DelverAim>();
             poleOnFloor = loosePole.GetComponent<SpriteRenderer>();
             lanternGrip = lantern.localPosition;
@@ -136,8 +143,8 @@ namespace OsrDungeon
             if (fall != null && fall.IsBusy)
                 return;
 
-            // Knocked down or stepping over a wire: no hands, but the HUD still tells what happened.
-            if (hold != null && hold.IsBusy)
+            // Knocked down, stepping over a wire or mid-teleport: no hands, but the HUD still tells what happened.
+            if ((hold != null && hold.IsBusy) || (teleport != null && teleport.IsBusy))
             {
                 hud.Show(HoldsLantern, HoldsPole, urgentHint.Length > 0 ? urgentHint
                     : Time.timeAsDouble < feedbackUntil ? feedback : string.Empty);
@@ -290,7 +297,7 @@ namespace OsrDungeon
             HoldsLantern = false;
             LanternInFlight = true;
             feedbackUntil = 0;
-            StartCoroutine(FlyLantern(start, landing));
+            flight = StartCoroutine(FlyLantern(start, landing));
         }
 
         private IEnumerator FlyLantern(Vector3 start, Vector2 landing)
@@ -309,6 +316,46 @@ namespace OsrDungeon
             SoundEffects.PlayRandom(this, profile.LanternThrowSounds, profile.MixerGroup);
             if (fire != null)
                 fire.TryIgnite(landing);
+        }
+
+        /// <summary>Puts the pole back in the right hand from wherever it lies (a reset or teleport, not a pick-up).</summary>
+        public bool RecallPole()
+        {
+            if (HoldsPole)
+                return false;
+
+            if (jammedIn != null)
+            {
+                jammedIn.Unjam();
+                jammedIn = null;
+            }
+
+            HoldsPole = true;
+            loosePole.SetActive(false);
+            carriedPole.SetActive(true);
+            return true;
+        }
+
+        /// <summary>Puts the lantern back in the left hand from wherever it is, even mid-flight. Its light is not refilled.</summary>
+        public bool RecallLantern()
+        {
+            if (HoldsLantern)
+                return false;
+
+            if (LanternInFlight)
+            {
+                if (flight != null)
+                    StopCoroutine(flight);
+                flight = null;
+                LanternInFlight = false;
+            }
+
+            lantern.SetParent(lanternHand, false);
+            lantern.localPosition = lanternGrip;
+            lantern.localRotation = Quaternion.identity;
+            HoldsLantern = true;
+            feedbackUntil = 0;
+            return true;
         }
 
         /// <summary>A hint that beats every other one while set (being on fire); empty clears it.</summary>

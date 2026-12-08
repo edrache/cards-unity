@@ -9,7 +9,7 @@ namespace OsrDungeon
     /// their centre is over a lid that is not jammed.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]
-    public sealed class Trapdoor : MonoBehaviour
+    public sealed class Trapdoor : MonoBehaviour, IResettable
     {
         [SerializeField] private Collider2D lid;
         [SerializeField] private Collider2D hinge;
@@ -104,6 +104,12 @@ namespace OsrDungeon
                 occupant = null;
                 occupantBody = null;
             }
+        }
+
+        public void ResetToStart()
+        {
+            rules.Reset();
+            Refresh();
         }
 
         public bool Owns(Collider2D collider)

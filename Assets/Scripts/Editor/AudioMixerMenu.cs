@@ -26,6 +26,7 @@ namespace OsrDungeon.EditorTools
             ("Footsteps", "Delver"),
             ("Traps", "SFX"),
             ("Doors", "SFX"),
+            ("Mechanisms", "SFX"),
         };
 
         [MenuItem("OSR/Build Audio Mixer")]
@@ -60,6 +61,8 @@ namespace OsrDungeon.EditorTools
             foreach (string name in new[] { "Lantern_Default", "Lantern_Long" })
                 SetGroup(ProfilePath + name + ".asset", "mixerGroup", delver);
             SetGroup(ProfilePath + "Ambience_Default.asset", "mixerGroup", Group(mixer, "Ambience"));
+            foreach (string name in new[] { "TriggerPlate_Default", "Lever_Default" })
+                SetGroup(ProfilePath + name + ".asset", "mixerGroup", Group(mixer, "Mechanisms"));
 
             string delverPath = ProfilePath + "Delver_Default.asset";
             SetGroup(delverPath, "mixerGroup", delver);

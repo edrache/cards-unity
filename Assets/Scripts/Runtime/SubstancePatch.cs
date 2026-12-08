@@ -30,6 +30,16 @@ namespace OsrDungeon
             enabled = false;
         }
 
+        /// <summary>Undoes <see cref="BurnOut"/>: the patch shows and soaks feet again.</summary>
+        public void Restore()
+        {
+            if (sprite != null)
+                sprite.enabled = true;
+            if (TryGetComponent(out Collider2D area))
+                area.enabled = true;
+            enabled = true;
+        }
+
         private void OnTriggerEnter2D(Collider2D other)
         {
             if (definition != null && other.attachedRigidbody != null && other.attachedRigidbody.TryGetComponent(out TrackMaker maker))

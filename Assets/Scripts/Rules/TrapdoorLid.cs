@@ -73,6 +73,13 @@ namespace OsrDungeon
                 State = LidState.Closed;
         }
 
+        /// <summary>Back to how it was built: closed, nothing pending.</summary>
+        public void Reset()
+        {
+            State = LidState.Closed;
+            closesAt = 0;
+        }
+
         public void Fall()
         {
             if (State != LidState.Jammed)

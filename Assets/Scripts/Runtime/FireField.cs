@@ -14,7 +14,7 @@ namespace OsrDungeon
     /// flame dies a burnout sound plays. Burnt cells keep a scorch mark, lose their oil prints, and an oil patch
     /// whose every cell has burned stops soaking feet.
     /// </summary>
-    public sealed class FireField : MonoBehaviour
+    public sealed class FireField : MonoBehaviour, IResettable
     {
         public const float CellSize = 0.5f;
 
@@ -77,6 +77,51 @@ namespace OsrDungeon
         }
 
         private void Start()
+        {
+            FuelPatches();
+        }
+
+        /// <summary>
+        /// Back to the start of play: every flame, light, scorch and crackle gone, burnt oil patches back and
+        /// fuelled again, and all oil prints removed (a seeded fuse lays itself again after this).
+        /// </summary>
+        public void ResetToStart()
+        {
+            foreach (GridPoint cell in new List<GridPoint>(flames.Keys))
+                HideFlame(cell);
+            foreach (SpriteRenderer scorch in scorches.Values)
+            {
+                if (scorch != null)
+                    Destroy(scorch.gameObject);
+            }
+
+            scorches.Clear();
+            foreach (Light2D light in lights)
+                light.enabled = false;
+            if (loop != null)
+                loop.Stop();
+
+            // A new grid holds no fuel, so the prints below go without taking fuel back.
+            grid = null;
+            changes.Clear();
+            if (tracks != null)
+            {
+                burntPrints.Clear();
+                tracks.Log.RemoveWhere(print => print.Substance == SubstanceKind.Oil, burntPrints);
+            }
+
+            foreach (SubstancePatch patch in oilPatches)
+            {
+                if (patch != null && !patch.enabled && patch.Definition != null && patch.Definition.Kind == SubstanceKind.Oil)
+                    patch.Restore();
+            }
+
+            patchesByCell.Clear();
+            unburnt.Clear();
+            FuelPatches();
+        }
+
+        private void FuelPatches()
         {
             // Patch colliders must be where their transforms say before cells are tested against them.
             Physics2D.SyncTransforms();
@@ -307,15 +352,8 @@ namespace OsrDungeon
             {
                 Light2D light = used < lights.Count ? lights[used] : NewLight();
                 Vector4 sum = pair.Value;
-                float strength = sum.w;
                 light.transform.position = new Vector3(sum.x / sum.z, sum.y / sum.z, 0f);
-                // A dying fire flickers harder as well as dimming.
-                float flickerDepth = Mathf.Lerp(0.6f, 0.2f, strength);
-                float noise = Mathf.PerlinNoise((float)now * Mathf.Lerp(12f, 6f, strength), pair.Key.X * 1.7f + pair.Key.Y * 3.1f);
-                float flicker = 1f - flickerDepth * 0.5f + flickerDepth * noise;
-                light.intensity = profile.LightIntensity * flicker * Mathf.Lerp(0.15f, 1f, strength);
-                light.color = profile.LightColor;
-                light.pointLightOuterRadius = profile.LightRadius * Mathf.Lerp(0.4f, 1f, strength);
+                ApplyFireLight(light, profile, sum.w, now, pair.Key.X * 1.7f + pair.Key.Y * 3.1f);
                 light.enabled = true;
                 used++;
             }
@@ -363,13 +401,35 @@ namespace OsrDungeon
 
         private Light2D NewLight()
         {
-            var light = new GameObject("Fire Light").AddComponent<Light2D>();
-            light.transform.SetParent(transform, false);
-            light.lightType = Light2D.LightType.Point;
-            light.pointLightInnerRadius = 0.2f;
-            light.falloffIntensity = 0.6f;
+            Light2D light = NewFireLight(transform);
             lights.Add(light);
             return light;
+        }
+
+        /// <summary>A point light for fire, child of <paramref name="parent"/>; <see cref="ApplyFireLight"/> sets it.</summary>
+        public static Light2D NewFireLight(Transform parent)
+        {
+            var light = new GameObject("Fire Light").AddComponent<Light2D>();
+            light.transform.SetParent(parent, false);
+            light.lightType = Light2D.LightType.Point;
+            light.falloffIntensity = 0.6f;
+            return light;
+        }
+
+        /// <summary>
+        /// Sets a fire light for a flame of the given strength (0..1): at full strength it is the profile's light,
+        /// brighter than the lantern; a dying fire dims, shrinks and flickers harder.
+        /// </summary>
+        public static void ApplyFireLight(Light2D light, FireProfile profile, float strength, double now, float seed)
+        {
+            float flickerDepth = Mathf.Lerp(0.6f, 0.2f, strength);
+            float noise = Mathf.PerlinNoise((float)now * Mathf.Lerp(12f, 6f, strength), seed);
+            float flicker = 1f - flickerDepth * 0.5f + flickerDepth * noise;
+            float size = Mathf.Lerp(0.4f, 1f, strength);
+            light.intensity = profile.LightIntensity * flicker * Mathf.Lerp(0.15f, 1f, strength);
+            light.color = profile.LightColor;
+            light.pointLightOuterRadius = profile.LightRadius * size;
+            light.pointLightInnerRadius = Mathf.Min(profile.LightInnerRadius * size, light.pointLightOuterRadius * 0.9f);
         }
     }
 }

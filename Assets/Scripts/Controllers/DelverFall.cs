@@ -15,6 +15,7 @@ namespace OsrDungeon
         [SerializeField] private DelverProfile profile;
 
         private Rigidbody2D body;
+        private DelverTeleport teleport;
         private Transform target;
         private double startedAt;
         private bool moved;
@@ -22,7 +23,7 @@ namespace OsrDungeon
 
         /// <summary>True from the start of a fade until the screen is clear again.</summary>
         public bool IsBusy { get; private set; }
-        public bool CanFall => !IsBusy;
+        public bool CanFall => !IsBusy && (teleport == null || !teleport.IsBusy);
 
         private void Awake()
         {
@@ -33,6 +34,7 @@ namespace OsrDungeon
                 return;
             }
             body = GetComponent<Rigidbody2D>();
+            TryGetComponent(out teleport);
             SetFade(0f);
         }
 

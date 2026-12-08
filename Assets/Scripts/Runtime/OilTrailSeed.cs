@@ -6,7 +6,7 @@ namespace OsrDungeon
     /// Lays a ready-made trail of oil footprints when play starts, so a test fuse exists without walking it.
     /// Prints alternate feet and point along the trail; they fade like any other oil print.
     /// </summary>
-    public sealed class OilTrailSeed : MonoBehaviour
+    public sealed class OilTrailSeed : MonoBehaviour, IResettable
     {
         [SerializeField] private TrackField field;
         [SerializeField] private SubstanceDefinition oil;
@@ -14,6 +14,17 @@ namespace OsrDungeon
         [SerializeField] private Vector2[] points = new Vector2[0];
 
         private void Start()
+        {
+            Lay();
+        }
+
+        /// <summary>Lays the trail again; old oil prints are the fire field's to clear first.</summary>
+        public void ResetToStart()
+        {
+            Lay();
+        }
+
+        private void Lay()
         {
             if (field == null || oil == null || points.Length == 0)
                 return;

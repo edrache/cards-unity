@@ -24,7 +24,7 @@ namespace OsrDungeon.EditorTools
         private const string ProfilePath = ArtPath + "Profiles/";
         private static readonly string[] RequiredProfiles =
         {
-            "Delver_Default", "Lantern_Long", "Ambience_Default", "Trapdoor_Default", "Tripwire_Default", "RubbleClimb_Default", "Fire_Default",
+            "Delver_Default", "Lantern_Long", "TriggerPlate_Default", "Lever_Default", "Ambience_Default", "Trapdoor_Default", "Tripwire_Default", "RubbleClimb_Default", "Fire_Default",
             "Furniture_DiningTable", "Furniture_CookingHearth", "Furniture_PantryShelf",
             "Furniture_CrackedBarrel", "Furniture_PrisonCot", "Furniture_GuardTable", "Furniture_CellShackles",
             "Furniture_WeaponRack", "Furniture_Workbench", "Furniture_ForgeAnvil",
@@ -228,6 +228,8 @@ namespace OsrDungeon.EditorTools
 
             BuildFireStation(context, floor, player, hands, tracks, gym);
 
+            BuildSwitches(context, floor, player, hands, dungeon.transform, trapdoors, tripwire);
+
             PaintTiles(grid, floor);
 
             SetArray(hands, "trapdoors", trapdoors);
@@ -248,6 +250,153 @@ namespace OsrDungeon.EditorTools
 
             EditorSceneManager.MarkSceneDirty(scene);
             return true;
+        }
+
+        // Tile coordinates of each station's arrival point, its return plate and (for traps) its reset lever.
+        private static readonly Vector2 HubArrival = new Vector2(1.5f, 18f);
+        private static readonly (string Name, Vector2 Arrival, Vector2 Back)[] Destinations =
+        {
+            ("Doors", new Vector2(14.5f, 24.5f), new Vector2(14.5f, 22.5f)),
+            ("Pressure plate", new Vector2(44f, 26.5f), new Vector2(42.5f, 28.5f)),
+            ("Trapdoor A", new Vector2(12f, 18.5f), new Vector2(9.5f, 20.5f)),
+            ("Trapdoor B", new Vector2(25.5f, 18.5f), new Vector2(22.5f, 20.5f)),
+            ("Tripwire", new Vector2(47.5f, 18.5f), new Vector2(44.5f, 20.5f)),
+            ("Tracks", new Vector2(64.5f, 19f), new Vector2(64.5f, 21f)),
+            ("Zoo", new Vector2(98.5f, 18.5f), new Vector2(98.5f, 15.5f)),
+            ("Fire", new Vector2(163.5f, 19.5f), new Vector2(163.5f, 22f))
+        };
+
+        /// <summary>
+        /// Teleport hub west of the start (one plate per station), a return plate at every station and in every pit,
+        /// and a reset lever at every trap station. Plates and levers take their look and sound from their profiles.
+        /// </summary>
+        private static void BuildSwitches(Context context, HashSet<Vector2Int> floor, GameObject player, DelverHands hands,
+            Transform dungeon, List<Trapdoor> trapdoors, Tripwire tripwire)
+        {
+            AddRect(floor, -14, 12, 0, 23);
+            context.Label("TELEPORT HUB\nstep on a plate", Tiles(-6.5f, 18f));
+            Transform root = context.Child("Switches", Vector2.zero);
+            var plates = new List<TriggerPlate>();
+            var arrivals = new List<Vector2>();
+
+            Teleporter home = BuildTeleporter(context, root, "Teleport to Hub", Tiles(HubArrival.x, HubArrival.y), recallTools: true);
+            arrivals.Add(Tiles(HubArrival.x, HubArrival.y));
+            for (int n = 0; n < Destinations.Length; n++)
+            {
+                var (name, arrival, back) = Destinations[n];
+                Teleporter there = BuildTeleporter(context, root, $"Teleport to {name}", Tiles(arrival.x, arrival.y), recallTools: false);
+                arrivals.Add(Tiles(arrival.x, arrival.y));
+                bool top = n < 4;
+                Vector2 plate = new Vector2(-12.5f + (n % 4) * 4f, top ? 20f : 16f);
+                plates.Add(BuildPlate(context, root, $"Hub Plate {name}", Tiles(plate.x, plate.y), there));
+                context.Label(name.ToUpperInvariant().Replace(' ', '\n'), Tiles(plate.x, top ? 22f : 14f));
+                plates.Add(BuildPlate(context, root, $"Return Plate {name}", Tiles(back.x, back.y), home));
+                context.Label("BACK", Tiles(back.x, back.y + 1.3f));
+            }
+
+            foreach (Trapdoor trapdoor in trapdoors)
+            {
+                Vector2 landing = trapdoor.PitLanding.position;
+                Vector2 back = landing + new Vector2(-1.25f, -1f);
+                plates.Add(BuildPlate(context, root, $"Return Plate {trapdoor.name} Pit", back, home));
+                context.Label("BACK", back + new Vector2(0f, 0.65f));
+            }
+
+            var player2 = player.GetComponent<PrototypePlayer>();
+            var levers = new List<Lever>();
+            var plateTrap = dungeon.Find("Pressure Plate") != null ? dungeon.Find("Pressure Plate").GetComponent<PressurePlateTrap>() : null;
+            levers.Add(BuildReset(context, root, "Pressure plate", Tiles(48.5f, 28.5f), Tiles(52f, 26f), new Vector2(10.5f, 4.5f), hands, plateTrap));
+            // Trapdoor areas reach from the aisle down into the pit, so a lantern dropped there comes back.
+            int[] passageLefts = { 10, 24 };
+            float[] leverXs = { 14.5f, 28.5f };
+            for (int i = 0; i < trapdoors.Count && i < passageLefts.Length; i++)
+            {
+                int pitLeft = passageLefts[i] - 2;
+                levers.Add(BuildReset(context, root, trapdoors[i].name, Tiles(leverXs[i], 20.5f), Tiles(pitLeft + 4f, -1f),
+                    new Vector2(5f, 15f), hands, trapdoors[i]));
+            }
+
+            levers.Add(BuildReset(context, root, "Tripwire", Tiles(50.5f, 20.5f), Tiles(47f, 9f), new Vector2(5f, 6f), hands, tripwire));
+
+            var fire = context.Root.GetComponentInChildren<FireField>(true);
+            var seed = context.Root.GetComponentInChildren<OilTrailSeed>(true);
+            var burning = player.GetComponent<DelverBurning>();
+            levers.Add(BuildReset(context, root, "Fire", Tiles(163.5f, 15.5f), Tiles(176.5f, 19f), new Vector2(15f, 5.5f), hands,
+                fire, seed, burning));
+
+            SetArray(player2, "levers", levers);
+
+            var teleport = player.GetComponent<DelverTeleport>();
+            if (teleport == null)
+                teleport = player.AddComponent<DelverTeleport>();
+            Set(teleport, "profile", LoadProfile<DelverProfile>("Delver_Default"));
+            Set(teleport, "visual", player.transform);
+            Set(teleport, "hands", hands);
+            Set(teleport, "cameraFollow", Object.FindAnyObjectByType<CameraFollow>());
+
+            // An arrival on a plate would bounce the delver straight back.
+            foreach (Vector2 arrival in arrivals)
+            foreach (TriggerPlate plate in plates)
+            {
+                if (plate.GetComponent<Collider2D>().OverlapPoint(arrival))
+                    Debug.LogError($"Gym: arrival point {arrival} lies on {plate.name}.", plate);
+            }
+        }
+
+        private static Teleporter BuildTeleporter(Context context, Transform parent, string name, Vector2 arrival, bool recallTools)
+        {
+            Transform teleporter = context.Child(name, arrival, parent);
+            Transform point = context.Child("Arrival", arrival, teleporter);
+            var target = teleporter.gameObject.AddComponent<Teleporter>();
+            Set(target, "destination", point);
+            var config = new SerializedObject(target);
+            config.FindProperty("recallTools").boolValue = recallTools;
+            config.ApplyModifiedPropertiesWithoutUndo();
+            return target;
+        }
+
+        private static TriggerPlate BuildPlate(Context context, Transform parent, string name, Vector2 position, params MonoBehaviour[] targets)
+        {
+            Transform plateObject = context.Child(name, position, parent);
+            var profile = LoadProfile<TriggerPlateProfile>("TriggerPlate_Default");
+            SpriteRenderer sprite = context.AddSprite("Plate", profile.ReleasedSprite, plateObject, Vector2.zero, 0f, 1f);
+            // Above floor tiles (-3), with substance patches.
+            sprite.sortingOrder = -2;
+            var trigger = plateObject.gameObject.AddComponent<BoxCollider2D>();
+            trigger.isTrigger = true;
+            // A little smaller than the stone, so brushing its edge does not press it.
+            trigger.size = new Vector2(0.4f, 0.4f);
+            var plate = plateObject.gameObject.AddComponent<TriggerPlate>();
+            Set(plate, "profile", profile);
+            Set(plate, "plate", sprite);
+            SetArray(plate, "targets", targets);
+            return plate;
+        }
+
+        /// <summary>A reset lever against a wall and the reset it drives (area centred on <paramref name="centre"/>).</summary>
+        private static Lever BuildReset(Context context, Transform parent, string name, Vector2 leverAt, Vector2 centre, Vector2 size,
+            DelverHands hands, params MonoBehaviour[] elements)
+        {
+            Transform resetObject = context.Child($"Reset {name}", centre, parent);
+            var reset = resetObject.gameObject.AddComponent<StationReset>();
+            SetArray(reset, "elements", elements.Where(element => element != null).ToList());
+            Set(reset, "hands", hands);
+            var config = new SerializedObject(reset);
+            config.FindProperty("areaSize").vector2Value = size;
+            config.ApplyModifiedPropertiesWithoutUndo();
+
+            Transform leverObject = context.Child($"Reset Lever {name}", leverAt, parent);
+            var profile = LoadProfile<LeverProfile>("Lever_Default");
+            SpriteRenderer sprite = context.AddSprite("Lever", profile.OffSprite, leverObject, Vector2.zero, 0f, 1f);
+            sprite.sortingOrder = 1;
+            var block = leverObject.gameObject.AddComponent<BoxCollider2D>();
+            block.size = new Vector2(0.3f, 0.3f);
+            var lever = leverObject.gameObject.AddComponent<Lever>();
+            Set(lever, "profile", profile);
+            Set(lever, "handle", sprite);
+            SetArray(lever, "targets", new MonoBehaviour[] { reset });
+            context.Label("RESET", leverAt + new Vector2(0f, 0.45f));
+            return lever;
         }
 
         private static void BuildDoorStation(Context context, HashSet<Vector2Int> floor)
@@ -768,6 +917,7 @@ namespace OsrDungeon.EditorTools
                     .OfType<Sprite>().FirstOrDefault(sprite => sprite.name == "MasonryEnd_1");
             }
 
+            public Transform Root => root;
             public Material LitMaterial { get; }
             public Sprite Rubble { get; }
             public Sprite WallHole { get; }

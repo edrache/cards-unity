@@ -15,6 +15,9 @@ MonoBehaviour:
   moveSpeed: 3.2
   pickupRange: 0.85
   poleRange: 2.5
+  throwRange: 4
+  throwFlightTime: 0.35
+  throwArcHeight: 0.5
   stepLength: 0.36
   fullSwaySpeed: 3.2
   swayResponse: 7
@@ -36,6 +39,21 @@ MonoBehaviour:
   downTint: {r: 0.4117647, g: 0.4117647, b: 0.47058824, a: 1}
   hitFlash: {r: 0.92156863, g: 0.3137255, b: 0.27450982, a: 1}
   fadeDuration: 0.6
+  teleportVanish: 0.15
+  teleportAppear: 0.2
+  teleportStreakWidth: 0.1
+  teleportStreakHeight: 1.5
+  teleportSparks: 10
+  teleportSparkSpeed: 2.5
+  teleportSparkLife: 0.3
+  teleportSpark: {fileID: 21300000, guid: 5d4c315ffc36444c9b8995e514810f3e, type: 3}
+  teleportFlashMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  teleportFlashColor: {r: 0.75, g: 0.85, b: 1, a: 1}
+  teleportFlashRadius: 2.5
+  teleportFlashIntensity: 2
+  teleportSounds:
+  - {fileID: 8300000, guid: 1f613f0ad69af4433ba2a3f93f755e71, type: 3}
+  - {fileID: 8300000, guid: c55b09e18a7de442e8e7c92b61d80a60, type: 3}
   barHoldDuration: 0.9
   tapDuration: 0.2
   searchRadius: 2
@@ -66,6 +84,7 @@ MonoBehaviour:
   lanternSetDownSounds:
   - {fileID: 8300000, guid: b623d3de33aec4f7a8e87a4113e14b1e, type: 3}
   - {fileID: 8300000, guid: bf1e45b0ec6f74bef881e534422a7780, type: 3}
+  lanternThrowSounds: []
   lanternPickUpSounds:
   - {fileID: 8300000, guid: 29601ba7ba485446da071e2731fe34ad, type: 3}
   - {fileID: 8300000, guid: 70b03241cc12d47149ceeded46913361, type: 3}

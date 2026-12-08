@@ -3,7 +3,7 @@ using UnityEngine;
 namespace OsrDungeon
 {
     [RequireComponent(typeof(Collider2D))]
-    public sealed class PressurePlateTrap : MonoBehaviour
+    public sealed class PressurePlateTrap : MonoBehaviour, IResettable
     {
         public enum TrapState
         {
@@ -15,6 +15,9 @@ namespace OsrDungeon
         [SerializeField] private GameObject barrier;
         [SerializeField] private SpriteRenderer plate;
         [SerializeField] private PressurePlateProfile profile;
+
+        private Color restColor;
+        private bool barrierStartsActive;
 
         public TrapState State { get; private set; }
         public float ProbeRange => profile.ProbeRange;
@@ -29,6 +32,15 @@ namespace OsrDungeon
                 return;
             }
             Target = GetComponent<Collider2D>();
+            restColor = plate.color;
+            barrierStartsActive = barrier.activeSelf;
+        }
+
+        public void ResetToStart()
+        {
+            State = TrapState.Armed;
+            plate.color = restColor;
+            barrier.SetActive(barrierStartsActive);
         }
 
         public bool IsWithinProbeRange(Vector2 position)
