@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace OsrDungeon
 {
@@ -30,6 +31,8 @@ namespace OsrDungeon
         [SerializeField] private AudioClip[] boltSounds = new AudioClip[0];
         [Tooltip("A key of this lock type picked up from the floor.")]
         [SerializeField] private AudioClip[] keyPickUpSounds = new AudioClip[0];
+        [Tooltip("Mixer group the sounds play through (OSR > Build Audio Mixer assigns it).")]
+        [SerializeField] private AudioMixerGroup mixerGroup;
 
         public string DisplayName => displayName;
         public float KeyOpenDuration => keyOpenDuration;
@@ -37,6 +40,7 @@ namespace OsrDungeon
         public AudioClip[] RattleSounds => rattleSounds;
         public AudioClip[] BoltSounds => boltSounds;
         public AudioClip[] KeyPickUpSounds => keyPickUpSounds;
+        public AudioMixerGroup MixerGroup => mixerGroup;
 
         public bool HasTumblers => tumblers != null && tumblers.Count > 0;
 

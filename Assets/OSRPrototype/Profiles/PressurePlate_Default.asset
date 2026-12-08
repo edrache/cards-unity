@@ -18,3 +18,4 @@ MonoBehaviour:
   pressSounds:
   - {fileID: 8300000, guid: 9f338f953a46b424cbd1ad46731833ee, type: 3}
   - {fileID: 8300000, guid: 1f049a9bf19374de7af3e8cd99e4e597, type: 3}
+  mixerGroup: {fileID: 3867192474235516165, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}

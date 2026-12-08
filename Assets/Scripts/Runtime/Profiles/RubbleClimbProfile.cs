@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace OsrDungeon
 {
@@ -13,6 +14,8 @@ namespace OsrDungeon
         [SerializeField, Min(0.1f)] private float range = 1.0f;
         [Tooltip("Played on every handhold reached; one variant is picked at random.")]
         [SerializeField] private AudioClip[] climbSounds = new AudioClip[0];
+        [Tooltip("Mixer group the sounds play through (OSR > Build Audio Mixer assigns it).")]
+        [SerializeField] private AudioMixerGroup mixerGroup;
 
         public int Handholds => handholds;
         public float Earliest => earliest;
@@ -20,5 +23,6 @@ namespace OsrDungeon
         public float Cue => cue;
         public float Range => range;
         public AudioClip[] ClimbSounds => climbSounds;
+        public AudioMixerGroup MixerGroup => mixerGroup;
     }
 }

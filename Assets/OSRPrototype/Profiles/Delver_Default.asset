@@ -46,14 +46,14 @@ MonoBehaviour:
   sideOffset: 0.06
   angleJitter: 8
   positionJitter: 0.025
+  mixerGroup: {fileID: 4044325958740706445, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}
+  footstepMixerGroup: {fileID: -9182377290932850149, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}
+  doorMixerGroup: {fileID: 6607911294760410406, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}
   footsteps:
   - {fileID: 8300000, guid: b16e98ea86fad4eb0b5c98d61dc1c212, type: 3}
-  - {fileID: 8300000, guid: fccaf9377ba634d2484035c5b47e5706, type: 3}
-  - {fileID: 8300000, guid: a46b0ee28a51447779fa883cff7760e9, type: 3}
-  - {fileID: 8300000, guid: eb7c949719b984e8d9a5b08f1e2f9978, type: 3}
-  - {fileID: 8300000, guid: 0b94503fc79bf44839ef4e29bc7761b7, type: 3}
-  - {fileID: 8300000, guid: f34bc11b8e9f34fee95b390458c8f7dc, type: 3}
   footstepVolume: 0.5
+  footstepPitchVariation: 0.06
+  footstepVolumeVariation: 0.2
   landSounds:
   - {fileID: 8300000, guid: b7076031ecf2a46dab73b0c2a5acd808, type: 3}
   - {fileID: 8300000, guid: fa0ddf0e978d84b75b9be53c2026969a, type: 3}

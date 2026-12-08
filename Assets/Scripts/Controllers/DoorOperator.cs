@@ -221,7 +221,7 @@ namespace OsrDungeon
                 active = door;
                 aim.Reach(0.13f);
                 door.Close();
-                SoundEffects.PlayRandom(this, profile.DoorCloseSounds);
+                SoundEffects.PlayRandom(this, profile.DoorCloseSounds, profile.DoorMixerGroup);
                 StartSecuring(true, now);
                 return;
             }
@@ -282,7 +282,7 @@ namespace OsrDungeon
         private void OpenDoor()
         {
             active.Open();
-            SoundEffects.PlayRandom(this, profile.DoorOpenSounds);
+            SoundEffects.PlayRandom(this, profile.DoorOpenSounds, profile.DoorMixerGroup);
         }
 
         private void Rattle(Door door)
@@ -293,7 +293,7 @@ namespace OsrDungeon
         private void PlayLock(Door door, AudioClip[] clips)
         {
             if (door.Lock != null)
-                SoundEffects.PlayRandom(this, clips);
+                SoundEffects.PlayRandom(this, clips, door.Lock.MixerGroup);
         }
 
         private float UpdateSecuring(bool held, double now)

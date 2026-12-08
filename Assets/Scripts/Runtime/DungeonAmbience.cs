@@ -35,6 +35,7 @@ namespace OsrDungeon
                 sources[i].playOnAwake = false;
                 sources[i].loop = false;
                 sources[i].spatialBlend = 0f;
+                sources[i].outputAudioMixerGroup = profile.MixerGroup;
             }
         }
 

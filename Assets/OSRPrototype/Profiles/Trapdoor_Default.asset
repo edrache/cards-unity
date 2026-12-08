@@ -18,3 +18,4 @@ MonoBehaviour:
   openSounds:
   - {fileID: 8300000, guid: b7af76481f8e74a19a08aab960da0a91, type: 3}
   - {fileID: 8300000, guid: d1acf4d5b50bd46eda6c784dfa936c82, type: 3}
+  mixerGroup: {fileID: 3867192474235516165, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}

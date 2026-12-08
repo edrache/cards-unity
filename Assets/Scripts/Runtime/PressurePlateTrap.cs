@@ -57,7 +57,7 @@ namespace OsrDungeon
             State = TrapState.Sprung;
             plate.color = profile.SprungColor;
             barrier.SetActive(true);
-            SoundEffects.PlayRandom(this, profile.PressSounds);
+            SoundEffects.PlayRandom(this, profile.PressSounds, profile.MixerGroup);
         }
     }
 }

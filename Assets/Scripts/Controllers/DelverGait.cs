@@ -36,6 +36,10 @@ namespace OsrDungeon
         private float phase;
         private float sway;
         private bool started;
+        // Steps overlap at a run; each plays on its own source so a new pitch never bends the previous tail.
+        private const int FootstepVoices = 4;
+        private readonly AudioSource[] footstepSources = new AudioSource[FootstepVoices];
+        private int nextFootstep;
 
         private void Awake()
         {
@@ -52,6 +56,18 @@ namespace OsrDungeon
             headScale = head.localScale;
             if (leftHand != null)
                 leftHandRest = leftHand.localPosition;
+
+            // Steps change the pitch of their sources, so they get their own: other sounds of the delver keep
+            // their natural pitch.
+            var footsteps = new GameObject("Footsteps");
+            footsteps.transform.SetParent(transform, false);
+            for (int i = 0; i < FootstepVoices; i++)
+            {
+                footstepSources[i] = footsteps.AddComponent<AudioSource>();
+                footstepSources[i].playOnAwake = false;
+                footstepSources[i].spatialBlend = 0f;
+                footstepSources[i].outputAudioMixerGroup = profile.FootstepMixerGroup;
+            }
         }
 
         private void OnDisable()
@@ -93,7 +109,7 @@ namespace OsrDungeon
             int stepBefore = Mathf.FloorToInt(phase / Mathf.PI);
             phase = Mathf.Repeat(phase + (speed / profile.StepLength) * Mathf.PI * dt, Mathf.PI * 2f);
             if (Mathf.FloorToInt(phase / Mathf.PI) != stepBefore && speed > MinFootstepSpeed)
-                SoundEffects.PlayRandom(this, profile.Footsteps, profile.FootstepVolume);
+                PlayFootstep();
 
             float step = Mathf.Sin(phase);
             float stride = Mathf.Abs(Mathf.Cos(phase));
@@ -141,6 +157,26 @@ namespace OsrDungeon
         }
 
         /// <summary>Semi-implicit damped spring, stable for the frame times a game sees.</summary>
+        private void PlayFootstep()
+        {
+            AudioClip[] clips = profile.Footsteps;
+            if (clips == null || clips.Length == 0)
+                return;
+
+            AudioClip clip = clips[Random.Range(0, clips.Length)];
+            if (clip == null)
+                return;
+
+            AudioSource source = footstepSources[nextFootstep];
+            nextFootstep = (nextFootstep + 1) % FootstepVoices;
+            float pitchVariation = profile.FootstepPitchVariation;
+            source.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
+            source.volume = profile.FootstepVolume * (1f - Random.Range(0f, profile.FootstepVolumeVariation));
+            source.outputAudioMixerGroup = profile.FootstepMixerGroup;
+            source.clip = clip;
+            source.Play();
+        }
+
         private void StepSpring(ref Vector2 value, ref Vector2 velocity, Vector2 target, float dt)
         {
             const float maxStep = 1f / 120f;

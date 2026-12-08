@@ -17,3 +17,4 @@ MonoBehaviour:
   - {fileID: 8300000, guid: a9e6527f19f6540bea7a890f3a182df5, type: 3}
   volume: 0.45
   fadeIn: 3
+  mixerGroup: {fileID: 4586091264083772000, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}

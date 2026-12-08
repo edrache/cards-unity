@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace OsrDungeon
 {
@@ -11,10 +12,13 @@ namespace OsrDungeon
         [SerializeField] private Sprite openSprite;
         [Tooltip("The lid dropping open; one variant is picked at random.")]
         [SerializeField] private AudioClip[] openSounds = new AudioClip[0];
+        [Tooltip("Mixer group the sounds play through (OSR > Build Audio Mixer assigns it).")]
+        [SerializeField] private AudioMixerGroup mixerGroup;
 
         public float DraftRadius => draftRadius;
         public Sprite ClosedSprite => closedSprite;
         public Sprite OpenSprite => openSprite;
         public AudioClip[] OpenSounds => openSounds;
+        public AudioMixerGroup MixerGroup => mixerGroup;
     }
 }

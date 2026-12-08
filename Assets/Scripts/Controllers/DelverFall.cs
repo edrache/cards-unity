@@ -74,7 +74,7 @@ namespace OsrDungeon
                 body.linearVelocity = Vector2.zero;
                 moved = true;
                 if (falling)
-                    SoundEffects.PlayRandom(this, profile.LandSounds);
+                    SoundEffects.PlayRandom(this, profile.LandSounds, profile.MixerGroup);
             }
 
             if (fade == null || elapsed >= profile.FadeDuration * 2f)

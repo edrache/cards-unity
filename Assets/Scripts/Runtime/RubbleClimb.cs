@@ -51,7 +51,7 @@ namespace OsrDungeon
                 if (!attempt.IsRunning)
                 {
                     attempt.Start(now);
-                    SoundEffects.PlayRandom(this, profile.ClimbSounds);
+                    SoundEffects.PlayRandom(this, profile.ClimbSounds, profile.MixerGroup);
                 }
                 else if (Climbed(attempt.Confirm(now)))
                 {
@@ -83,7 +83,7 @@ namespace OsrDungeon
         private bool Climbed(LockStep step)
         {
             if (step == LockStep.Advanced || step == LockStep.Opened)
-                SoundEffects.PlayRandom(this, profile.ClimbSounds);
+                SoundEffects.PlayRandom(this, profile.ClimbSounds, profile.MixerGroup);
             return step == LockStep.Opened;
         }
 

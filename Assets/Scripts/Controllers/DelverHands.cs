@@ -205,7 +205,7 @@ namespace OsrDungeon
                 lantern.position = body.position;
                 HoldsLantern = false;
                 feedbackUntil = 0;
-                SoundEffects.PlayRandom(this, profile.LanternSetDownSounds);
+                SoundEffects.PlayRandom(this, profile.LanternSetDownSounds, profile.MixerGroup);
             }
             else if (aim.CanReach(lantern.position, profile.PickupRange))
             {
@@ -215,7 +215,7 @@ namespace OsrDungeon
                 aim.Reach(0f);
                 HoldsLantern = true;
                 feedbackUntil = 0;
-                SoundEffects.PlayRandom(this, profile.LanternPickUpSounds);
+                SoundEffects.PlayRandom(this, profile.LanternPickUpSounds, profile.MixerGroup);
             }
             else
             {

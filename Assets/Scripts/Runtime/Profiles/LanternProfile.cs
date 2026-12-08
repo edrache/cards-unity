@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace OsrDungeon
 {
@@ -10,8 +11,11 @@ namespace OsrDungeon
         [Header("Sounds (one variant is picked at random)")]
         [Tooltip("The flame dying when the oil runs out.")]
         [SerializeField] private AudioClip[] burnOutSounds = new AudioClip[0];
+        [Tooltip("Mixer group the sounds play through (OSR > Build Audio Mixer assigns it).")]
+        [SerializeField] private AudioMixerGroup mixerGroup;
 
         public float BurnDuration => burnDuration;
         public AudioClip[] BurnOutSounds => burnOutSounds;
+        public AudioMixerGroup MixerGroup => mixerGroup;
     }
 }

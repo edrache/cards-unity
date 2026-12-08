@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace OsrDungeon
 {
@@ -88,9 +89,17 @@ namespace OsrDungeon
         [SerializeField, Range(0f, 0.1f)] private float positionJitter = 0.025f;
 
         [Header("Sounds (one variant is picked at random)")]
-        [Tooltip("One per step of the gait.")]
+        [Tooltip("Mixer group of the delver's own sounds: landing, lantern in hand.")]
+        [SerializeField] private AudioMixerGroup mixerGroup;
+        [SerializeField] private AudioMixerGroup footstepMixerGroup;
+        [SerializeField] private AudioMixerGroup doorMixerGroup;
+        [Tooltip("One per step of the gait. A single good clip is enough: every step varies its pitch and volume.")]
         [SerializeField] private AudioClip[] footsteps = new AudioClip[0];
         [SerializeField, Range(0f, 1f)] private float footstepVolume = 0.5f;
+        [Tooltip("Largest random pitch change of a step (0.06 = up to 6% higher or lower).")]
+        [SerializeField, Range(0f, 0.3f)] private float footstepPitchVariation = 0.06f;
+        [Tooltip("Largest random volume drop of a step, as a share of the footstep volume.")]
+        [SerializeField, Range(0f, 0.5f)] private float footstepVolumeVariation = 0.2f;
         [SerializeField] private AudioClip[] landSounds = new AudioClip[0];
         [SerializeField] private AudioClip[] doorOpenSounds = new AudioClip[0];
         [SerializeField] private AudioClip[] doorCloseSounds = new AudioClip[0];
@@ -137,8 +146,13 @@ namespace OsrDungeon
         public float AngleJitter => angleJitter;
         public float PositionJitter => positionJitter;
 
+        public AudioMixerGroup MixerGroup => mixerGroup;
+        public AudioMixerGroup FootstepMixerGroup => footstepMixerGroup;
+        public AudioMixerGroup DoorMixerGroup => doorMixerGroup;
         public AudioClip[] Footsteps => footsteps;
         public float FootstepVolume => footstepVolume;
+        public float FootstepPitchVariation => footstepPitchVariation;
+        public float FootstepVolumeVariation => footstepVolumeVariation;
         public AudioClip[] LandSounds => landSounds;
         public AudioClip[] DoorOpenSounds => doorOpenSounds;
         public AudioClip[] DoorCloseSounds => doorCloseSounds;

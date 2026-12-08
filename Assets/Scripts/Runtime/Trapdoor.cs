@@ -76,7 +76,7 @@ namespace OsrDungeon
 
         private void AnnounceOpened()
         {
-            SoundEffects.PlayRandom(this, profile.OpenSounds);
+            SoundEffects.PlayRandom(this, profile.OpenSounds, profile.MixerGroup);
             Opened?.Invoke(this);
         }
 

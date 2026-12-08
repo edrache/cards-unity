@@ -67,7 +67,7 @@ namespace OsrDungeon
             if (seconds <= 0f && !burntOut)
             {
                 burntOut = true;
-                SoundEffects.PlayRandom(playerLight, profile.BurnOutSounds);
+                SoundEffects.PlayRandom(playerLight, profile.BurnOutSounds, profile.MixerGroup);
             }
             playerLight.pointLightOuterRadius = Mathf.Lerp(fullRadius * 0.45f, fullRadius, remaining);
             playerLight.intensity = fullIntensity * Mathf.Clamp01(remaining * 5f) * DraftFlicker();

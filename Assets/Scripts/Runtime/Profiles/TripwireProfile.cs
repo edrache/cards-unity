@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace OsrDungeon
 {
@@ -21,6 +22,8 @@ namespace OsrDungeon
         [SerializeField] private AudioClip[] whooshes = new AudioClip[0];
         [Tooltip("The bolts leaving the holes and striking stone.")]
         [SerializeField] private AudioClip[] bolts = new AudioClip[0];
+        [Tooltip("Mixer group the sounds play through (OSR > Build Audio Mixer assigns it).")]
+        [SerializeField] private AudioMixerGroup mixerGroup;
 
         public float LaneRadius => laneRadius;
         public float VisibilityRadius => visibilityRadius;
@@ -31,5 +34,6 @@ namespace OsrDungeon
         public AudioClip[] Clicks => clicks;
         public AudioClip[] Whooshes => whooshes;
         public AudioClip[] Bolts => bolts;
+        public AudioMixerGroup MixerGroup => mixerGroup;
     }
 }

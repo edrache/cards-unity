@@ -246,7 +246,10 @@ namespace OsrDungeon
 
         private void Play(AudioClip[] clips)
         {
-            SoundEffects.PlayRandom(sound != null ? sound : this, clips);
+            if (sound != null)
+                SoundEffects.PlayRandom(sound, clips, profile.MixerGroup);
+            else
+                SoundEffects.PlayRandom(this, clips, profile.MixerGroup);
         }
     }
 }

@@ -20,3 +20,4 @@ MonoBehaviour:
   climbSounds:
   - {fileID: 8300000, guid: 48a72ef75209742d58c55954e090aee7, type: 3}
   - {fileID: 8300000, guid: d648b89f1349f4618bc0eedabc1ada1d, type: 3}
+  mixerGroup: {fileID: 3867192474235516165, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}

@@ -27,3 +27,4 @@ MonoBehaviour:
   bolts:
   - {fileID: 8300000, guid: e0110b32b340441d6b9d6054f096271e, type: 3}
   - {fileID: 8300000, guid: 9c48da9c347d746978572638450bc14f, type: 3}
+  mixerGroup: {fileID: 3867192474235516165, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}

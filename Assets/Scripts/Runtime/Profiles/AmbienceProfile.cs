@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace OsrDungeon
 {
@@ -11,9 +12,12 @@ namespace OsrDungeon
         [SerializeField, Range(0f, 1f)] private float volume = 0.45f;
         [Tooltip("Seconds the bed takes to rise from silence when play starts.")]
         [SerializeField, Min(0f)] private float fadeIn = 3f;
+        [Tooltip("Mixer group the sounds play through (OSR > Build Audio Mixer assigns it).")]
+        [SerializeField] private AudioMixerGroup mixerGroup;
 
         public AudioClip[] Loops => loops;
         public float Volume => volume;
         public float FadeIn => fadeIn;
+        public AudioMixerGroup MixerGroup => mixerGroup;
     }
 }
