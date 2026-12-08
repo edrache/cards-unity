@@ -1,0 +1,14 @@
+{
+    "name": "OsrDungeon.Generation",
+    "rootNamespace": "OsrDungeon.Generation",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

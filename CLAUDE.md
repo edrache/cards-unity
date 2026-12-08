@@ -9,54 +9,78 @@ Conversation with the user is conducted in **Polish**.
 
 ## Project Overview
 
-Unity 6 (6000.3.10f1) project. Currently a bare scaffold — no game logic has been implemented yet.
+Unity 6 (6000.3.10f1) project, URP 17.3.0 (PC and Mobile URP assets in `Assets/Settings/`; the 2D prototype uses `Assets/Settings/OSR2DRenderer.asset`).
 
-## Key Dependencies
+The repository was created as a card-game scaffold ("cards-unity"), but the active work on branch `game/OSR` is **OSR Dungeon**: a top-down 2D real-time dungeon RPG where players survive by reading the environment, using tools and managing light/supplies. Combat is a last resort.
 
-| Asset | Purpose |
-|---|---|
-| DOTween (Plugins/) | Tweening / animation |
-| Rewired (Rewired/) | Input management |
-| Feel / MMFeedbacks | Screen shake, haptics, VFX feedback |
-| Quibli | Stylized / toon shaders (URP) |
-| TrueShadow (Le Tai's Asset/) | UI drop shadows |
-| Unity Input System (`com.unity.inputsystem`) | New input backend |
-| Cinemachine (`com.unity.cinemachine`) | Camera control |
-| Timeline (`com.unity.timeline`) | Sequenced animations / cutscenes |
-| Post Processing (`com.unity.postprocessing`) | Screen-space effects |
-| Unity MCP (`com.coplaydev.unity-mcp`) | Editor control via MCP protocol |
+Design documents (read before planning features):
 
-Rendering: URP 17.3.0. PC and Mobile URP variants are in `Assets/Settings/`.
+- `docs/OSR Dungeon Handoff/` — game design, technical design, roadmap, tasks. Its `AGENTS.md` lists the working rules: continuous real time (waiting and interacting cost world time), one small playable increment at a time, hypotheses become confirmed design only after the owner decides.
+- `docs/DUNGEON_GENERATION.md` — semantic procedural dungeon generation spec (graph-first, tile-based room growth, iterations 1–4). Implement only the iteration that was approved.
 
-## Source Layout
+## Current Prototype
 
-Runtime code lives under `Assets/Scripts/`:
+Entry scene: `Assets/Scenes/OSRPrototype.unity` (first in build settings). It is a hand-authored room built from individual `SpriteRenderer` + `BoxCollider2D` GameObjects under a `Dungeon` root — no Tilemap is used yet. Sprites live in `Assets/OSRPrototype/` (32 pixels per unit, point filtering).
 
-- `Data` — game state, runtime instances, immutable definitions, enums.
-- `Config` — ScriptableObject tuning objects.
-- `Runtime` — bootstrap helpers and shared runtime services.
-- `Combat` — combat resolver code, result objects, previews.
-- `Controllers` — MonoBehaviour game-flow coordinators.
-- `UI` — UGUI views and pointer interaction components.
-- `Tests` — Unity Test Framework tests.
+All gameplay scripts are in namespace `OsrDungeon`, are `sealed` MonoBehaviours, and are wired through serialized scene references (no singletons, no service locator):
 
-Assemblies:
+- `Controllers/PrototypePlayer` — Rigidbody2D movement (`linearVelocity` in `FixedUpdate`) and the timed-gate interaction loop; forwards Interact to `DelverHands` when not at the gate.
+- `Controllers/DelverHands` — two-hand state (lantern in left hand, ten-foot pole in right), dropping/picking the lantern, probing the pressure plate via `Physics2D.Linecast`; drives `ExpeditionHud` hints.
+- `Runtime/TimedDoor`, `Runtime/PressurePlateTrap` — world objects with small explicit state (`TimingResult`, `TrapState`) that toggle GameObjects.
+- `Runtime/ExpeditionLight` — URP `Light2D` that burns down over real time and drives the light bar.
+- `UI/*` — legacy UGUI (`UnityEngine.UI.Text`); `DoorTimingDial` is a custom `MaskableGraphic` that builds its own mesh.
 
-- `CardsUnity.Runtime` — runtime code under `Assets/Scripts/`.
-- `CardsUnity.Tests` — EditMode tests under `Assets/Scripts/Tests/`.
+Input: the new Input System via `Assets/InputSystem_Actions.inputactions` (`Player/Move`, `Player/Interact`, `Player/Lantern`, `Player/Probe`). Scripts `Clone()` the actions they read and own their Enable/Disable/Dispose lifecycle; prompts are built from `GetBindingDisplayString`. Rewired is installed but not used by gameplay code.
+
+Time: gameplay uses `Time.timeAsDouble`; there is no pause or custom world clock yet.
+
+## Dungeon Generation
+
+`Assets/Scripts/Generation/` (asmdef `OsrDungeon.Generation`, `noEngineReferences: true`) is pure C# — no UnityEngine types, own `GridPoint` and `SeededRandom` (SplitMix64) so the same seed + settings + generator `Version` give identical layouts. Bump `DungeonGenerator.Version` / `MegaDungeonGenerator.Version` when a change alters output for existing seeds.
+
+- Grid convention: one cell = one tile; walls are derived (every empty cell 8-adjacent to floor), so room interiors must stay at Chebyshev distance ≥ 2 and shared walls are exactly one cell thick. Doors only on a straight wall segment (`DoorSocket.FindSockets`).
+- `DungeonGenerator` — one sector: rooms from `LayoutRequest` (graph of required direct doors) placed by room growth with forward checking, backjumping, a trial budget and deterministic restarts.
+- `MegaDungeonGenerator` — sectors of 8–14 rooms, each generated by `DungeonGenerator` in a working area, then packed as rigid groups (BFS from the entrance sector) with a minimum gap of `SectorSpacing` (1 = sectors share a one-cell wall; 3+ leaves room for corridors). Links prefer a door in a shared wall, otherwise an A* corridor (`CorridorRouter`). Corridors never touch other rooms or corridors (no junctions yet); routing retries with a reordered link list, packing retries with a new variation.
+- `LayoutValidator` re-derives hard constraints from the finished `DungeonLayout`; generators report failure explicitly instead of returning invalid layouts.
+- Debug view: `Runtime/DungeonLayoutPreview` (gizmos + optional tile art via `DungeonLayoutTiles`), scene created by menu **OSR → Open Dungeon Generation Preview** (`Editor/DungeonPreviewSceneMenu`).
+
+The generation code and its tests also run outside Unity: a throwaway SDK-style test project that `<Compile Include>`s `Assets/Scripts/Generation/*.cs` and `Assets/Scripts/Tests/EditMode/*.cs` with NUnit, run via `dotnet test` (LangVersion 9). Use this for fast iteration and benchmarks while the Editor is busy.
+
+## Assemblies and Tests
+
+- `OsrDungeon.Generation` — pure generation core (see above).
+- `OsrDungeon.Generation.Tests` — EditMode tests in `Assets/Scripts/Tests/EditMode/`.
+- Everything else under `Assets/Scripts/` compiles into `Assembly-CSharp` (no runtime asmdef yet); `Assets/Scripts/Editor/` into `Assembly-CSharp-Editor`.
+
+The Editor only recompiles while its window is focused; Unity MCP calls hang while it is in the background.
 
 ## Verification Commands
 
-Use the Unity 6000.3.10f1 batchmode runner from the repository root.
+Run from the repository root. Batchmode fails if the project is already open in the Editor — close it first or use the Unity MCP / Test Runner window instead.
 
 EditMode tests:
 
 ```bash
-/Applications/Unity/Hub/Editor/6000.3.10f1/Unity.app/Contents/MacOS/Unity -batchmode -quit -projectPath . -runTests -testPlatform EditMode -testResults TestResults/EditMode.xml
+/Applications/Unity/Hub/Editor/6000.3.10f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testResults TestResults/EditMode.xml -logFile -
 ```
+
+Single test or fixture: append `-testFilter "Namespace.FixtureName.TestName"` (regex accepted).
 
 PlayMode tests:
 
 ```bash
-/Applications/Unity/Hub/Editor/6000.3.10f1/Unity.app/Contents/MacOS/Unity -batchmode -quit -projectPath . -runTests -testPlatform PlayMode -testResults TestResults/PlayMode.xml
+/Applications/Unity/Hub/Editor/6000.3.10f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults TestResults/PlayMode.xml -logFile -
 ```
+
+Do not combine `-runTests` with `-quit` (it makes the runner exit before tests run).
+
+## Key Third-Party Assets
+
+DOTween (`Assets/Plugins/`), Rewired, Feel/MMFeedbacks, Quibli (toon shaders), TrueShadow, Cinemachine, Timeline, Post Processing, Unity MCP (`com.coplaydev.unity-mcp`). Do not modify vendor folders.
+
+## Workflow
+
+- Keep runtime data and generation/resolver logic free of Unity scene dependencies unless a `MonoBehaviour` is genuinely required.
+- Preserve existing asset references and serialized field names (use `FormerlySerializedAs` when renaming, as `TimedDoor` does).
+- Do not rewrite or regenerate `.meta` files unless the asset operation requires it.
+- The user builds prefabs/scenes/ScriptableObjects in the Editor; when a feature needs scene wiring, describe the exact steps or do it through the Unity MCP.
