@@ -64,7 +64,7 @@ namespace OsrDungeon.EditorTools
                 return false;
             }
 
-            foreach (GameObject root in roots.Where(root => root.name == "Heavy Door"))
+            foreach (GameObject root in roots.Where(root => root.name == "Prototype Door" || root.name == "Heavy Door"))
                 Object.DestroyImmediate(root);
 
             foreach (Transform child in dungeon.transform.Cast<Transform>().ToArray())

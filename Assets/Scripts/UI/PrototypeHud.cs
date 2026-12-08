@@ -7,10 +7,17 @@ namespace OsrDungeon
     public sealed class PrototypeHud : MonoBehaviour
     {
         [SerializeField] private Camera dungeonCamera;
-        [SerializeField] private TimedDoor door;
         [SerializeField] private RectTransform interactionPanel;
         [SerializeField] private Text interactionMessage;
         [SerializeField] private DoorTimingDial timingDial;
+
+        private Transform anchor;
+
+        /// <summary>The world object the interaction panel follows (null leaves it where it is).</summary>
+        public void SetAnchor(Transform target)
+        {
+            anchor = target;
+        }
 
         public void ShowMessage(string message)
         {
@@ -24,15 +31,12 @@ namespace OsrDungeon
             interactionPanel.gameObject.SetActive(false);
         }
 
-        public void ShowTiming(double elapsed)
+        public void ShowLock(string message, float windowStart, float windowEnd, float progress, int reached, int total)
         {
-            if (!timingDial.gameObject.activeSelf)
-            {
-                interactionMessage.text = "Press again in the gold sector";
-                timingDial.gameObject.SetActive(true);
-            }
-
-            timingDial.SetTiming(door.WindowStart, door.WindowEnd, door.GetProgress(elapsed));
+            interactionMessage.text = message;
+            timingDial.gameObject.SetActive(true);
+            interactionPanel.gameObject.SetActive(true);
+            timingDial.SetTiming(windowStart, windowEnd, progress, reached, total);
         }
 
         public bool IsOverTimingDial(Vector2 screenPoint)
@@ -49,10 +53,10 @@ namespace OsrDungeon
 
         private void LateUpdate()
         {
-            if (door == null || !interactionPanel.gameObject.activeSelf)
+            if (anchor == null || !interactionPanel.gameObject.activeSelf)
                 return;
 
-            Vector2 position = dungeonCamera.WorldToViewportPoint(door.transform.position);
+            Vector2 position = dungeonCamera.WorldToViewportPoint(anchor.position);
             interactionPanel.anchorMin = position;
             interactionPanel.anchorMax = position;
         }

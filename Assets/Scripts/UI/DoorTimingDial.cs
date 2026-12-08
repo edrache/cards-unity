@@ -16,12 +16,17 @@ namespace OsrDungeon
         private float windowStart;
         private float windowEnd;
         private float progress;
+        private int tumblersReached;
+        private int tumblerCount;
 
-        public void SetTiming(float start, float end, float position)
+        /// <summary>Sets the window and needle; a lock with more than one tumbler also shows a row of pips.</summary>
+        public void SetTiming(float start, float end, float position, int reached = 0, int total = 0)
         {
             windowStart = start;
             windowEnd = end;
             progress = position;
+            tumblersReached = reached;
+            tumblerCount = total;
             SetVerticesDirty();
         }
 
@@ -38,6 +43,21 @@ namespace OsrDungeon
             Vector2 marker = rect.center + GetDirection(progress) * radius;
             AddDisc(vertices, marker, radius * 0.16f, outlineColor);
             AddDisc(vertices, marker, radius * 0.10f, color);
+
+            if (tumblerCount > 1)
+                AddPips(vertices, rect.center + Vector2.down * radius * 0.35f, radius);
+        }
+
+        private void AddPips(VertexHelper vertices, Vector2 center, float radius)
+        {
+            float spacing = radius * 0.32f;
+            float first = -(tumblerCount - 1) * spacing * 0.5f;
+            for (int pip = 0; pip < tumblerCount; pip++)
+            {
+                Vector2 position = center + Vector2.right * (first + pip * spacing);
+                AddDisc(vertices, position, radius * 0.12f, outlineColor);
+                AddDisc(vertices, position, radius * 0.08f, pip < tumblersReached ? targetColor : trackColor);
+            }
         }
 
         private static void AddArc(VertexHelper vertices, Vector2 center, float radius, float width,

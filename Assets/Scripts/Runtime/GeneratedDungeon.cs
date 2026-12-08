@@ -1,3 +1,4 @@
+using System;
 using OsrDungeon.Generation;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -12,6 +13,14 @@ namespace OsrDungeon
     [DefaultExecutionOrder(-100)]
     public sealed class GeneratedDungeon : MonoBehaviour
     {
+        /// <summary>One entry of the doorway table; an empty prefab leaves the doorway open.</summary>
+        [Serializable]
+        public sealed class DoorVariant
+        {
+            public Door prefab;
+            [Min(0)] public int weight = 1;
+        }
+
         [SerializeField] private int seed = 1;
         [Tooltip("Pick a new seed every time the scene starts (the seed is written to the console).")]
         [SerializeField] private bool randomSeedOnPlay = true;
@@ -25,6 +34,13 @@ namespace OsrDungeon
         [SerializeField] private Transform player;
         [Tooltip("Optional item placed on the floor next to the player at the start (e.g. the ten-foot pole).")]
         [SerializeField] private Transform startItem;
+        [Header("Doors and keys")]
+        [Tooltip("What fills each doorway, picked by weight from the dungeon seed. Leave Prefab empty for a bare doorway.")]
+        [SerializeField] private DoorVariant[] doorVariants = new DoorVariant[0];
+        [SerializeField] private KeyPickup keyPrefab;
+        [SerializeField, Min(0)] private int keyCount = 8;
+        [Tooltip("Parent for spawned doors and keys.")]
+        [SerializeField] private Transform contentRoot;
 
         public MegaDungeonResult Result { get; private set; }
         public int Seed => seed;
@@ -32,7 +48,7 @@ namespace OsrDungeon
         private void Awake()
         {
             if (randomSeedOnPlay)
-                seed = Random.Range(1, int.MaxValue);
+                seed = UnityEngine.Random.Range(1, int.MaxValue);
 
             Result = new MegaDungeonGenerator(settings).Generate(seed);
             if (!Result.Success)
@@ -43,6 +59,8 @@ namespace OsrDungeon
 
             Debug.Log($"Megadungeon seed {seed}: {Result.Layout.Rooms.Count} rooms.", this);
             Paint(Result.Layout);
+            PlaceDoors(Result.Layout);
+            PlaceKeys(Result.Layout);
             PlaceAtEntrance(Result.Layout);
         }
 
@@ -139,16 +157,65 @@ namespace OsrDungeon
             MoveTo(startItem, itemCell);
         }
 
+        private void PlaceDoors(DungeonLayout layout)
+        {
+            if (doorVariants.Length == 0)
+                return;
+
+            var weights = new int[doorVariants.Length];
+            for (int i = 0; i < weights.Length; i++)
+                weights[i] = doorVariants[i].weight;
+
+            var sites = DoorPlanner.FindSites(layout);
+            int[] picks;
+            try
+            {
+                picks = DoorPlanner.PickVariants(sites.Count, weights, seed);
+            }
+            catch (ArgumentException exception)
+            {
+                Debug.LogError($"Doors not placed: {exception.Message}", this);
+                return;
+            }
+
+            for (int i = 0; i < sites.Count; i++)
+            {
+                Door prefab = doorVariants[picks[i]].prefab;
+                if (prefab == null)
+                    continue;
+
+                DoorSite site = sites[i];
+                Quaternion rotation = site.VerticalWall ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.identity;
+                Door door = Instantiate(prefab, CellCenter(site.Cell, prefab.transform.position.z), rotation, contentRoot);
+                door.SetWidth(tilesPerCell);
+            }
+        }
+
+        private void PlaceKeys(DungeonLayout layout)
+        {
+            if (keyPrefab == null)
+                return;
+
+            foreach (GridPoint cell in DoorPlanner.PickKeyCells(layout, keyCount, seed))
+                Instantiate(keyPrefab, CellCenter(cell, keyPrefab.transform.position.z), Quaternion.identity, contentRoot);
+        }
+
+        /// <summary>World centre of a generator cell's tile block.</summary>
+        private Vector3 CellCenter(GridPoint cell, float z)
+        {
+            Vector3 first = floors.GetCellCenterWorld(new Vector3Int(cell.X * tilesPerCell, cell.Y * tilesPerCell, 0));
+            Vector3 last = floors.GetCellCenterWorld(new Vector3Int((cell.X + 1) * tilesPerCell - 1, (cell.Y + 1) * tilesPerCell - 1, 0));
+            Vector3 world = (first + last) * 0.5f;
+            world.z = z;
+            return world;
+        }
+
         private void MoveTo(Transform target, GridPoint cell)
         {
             if (target == null)
                 return;
 
-            // Centre of the cell's tile block.
-            Vector3 first = floors.GetCellCenterWorld(new Vector3Int(cell.X * tilesPerCell, cell.Y * tilesPerCell, 0));
-            Vector3 last = floors.GetCellCenterWorld(new Vector3Int((cell.X + 1) * tilesPerCell - 1, (cell.Y + 1) * tilesPerCell - 1, 0));
-            Vector3 world = (first + last) * 0.5f;
-            world.z = target.position.z;
+            Vector3 world = CellCenter(cell, target.position.z);
             target.position = world;
             if (target.TryGetComponent(out Rigidbody2D body))
                 body.position = world;
