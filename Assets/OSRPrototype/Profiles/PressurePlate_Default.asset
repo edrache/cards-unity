@@ -15,3 +15,6 @@ MonoBehaviour:
   wedgedColor: {r: 0.58431375, g: 0.80784315, b: 0.6392157, a: 1}
   sprungColor: {r: 0.88235295, g: 0.52156866, b: 0.41960785, a: 1}
   probeRange: 2.5
+  pressSounds:
+  - {fileID: 8300000, guid: 9f338f953a46b424cbd1ad46731833ee, type: 3}
+  - {fileID: 8300000, guid: 1f049a9bf19374de7af3e8cd99e4e597, type: 3}

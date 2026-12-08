@@ -87,6 +87,16 @@ namespace OsrDungeon
         [Tooltip("Largest random shift of a print from its ideal spot (world units).")]
         [SerializeField, Range(0f, 0.1f)] private float positionJitter = 0.025f;
 
+        [Header("Sounds (one variant is picked at random)")]
+        [Tooltip("One per step of the gait.")]
+        [SerializeField] private AudioClip[] footsteps = new AudioClip[0];
+        [SerializeField, Range(0f, 1f)] private float footstepVolume = 0.5f;
+        [SerializeField] private AudioClip[] landSounds = new AudioClip[0];
+        [SerializeField] private AudioClip[] doorOpenSounds = new AudioClip[0];
+        [SerializeField] private AudioClip[] doorCloseSounds = new AudioClip[0];
+        [SerializeField] private AudioClip[] lanternSetDownSounds = new AudioClip[0];
+        [SerializeField] private AudioClip[] lanternPickUpSounds = new AudioClip[0];
+
         public float MoveSpeed => moveSpeed;
         public float PickupRange => pickupRange;
         public float PoleRange => poleRange;
@@ -126,5 +136,13 @@ namespace OsrDungeon
         public float SideOffset => sideOffset;
         public float AngleJitter => angleJitter;
         public float PositionJitter => positionJitter;
+
+        public AudioClip[] Footsteps => footsteps;
+        public float FootstepVolume => footstepVolume;
+        public AudioClip[] LandSounds => landSounds;
+        public AudioClip[] DoorOpenSounds => doorOpenSounds;
+        public AudioClip[] DoorCloseSounds => doorCloseSounds;
+        public AudioClip[] LanternSetDownSounds => lanternSetDownSounds;
+        public AudioClip[] LanternPickUpSounds => lanternPickUpSounds;
     }
 }

@@ -69,9 +69,15 @@ namespace OsrDungeon
             rules.Fall();
             Refresh();
             if (!wasOpen)
-                Opened?.Invoke(this);
+                AnnounceOpened();
 
             occupant.Fall(pitLanding);
+        }
+
+        private void AnnounceOpened()
+        {
+            SoundEffects.PlayRandom(this, profile.OpenSounds);
+            Opened?.Invoke(this);
         }
 
         private void OnTriggerEnter2D(Collider2D other)
@@ -115,7 +121,7 @@ namespace OsrDungeon
             LidResponse response = rules.Strike(Time.timeAsDouble);
             Refresh();
             if (response == LidResponse.SwungOpen)
-                Opened?.Invoke(this);
+                AnnounceOpened();
 
             return response;
         }

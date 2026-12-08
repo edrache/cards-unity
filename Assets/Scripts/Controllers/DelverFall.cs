@@ -18,6 +18,7 @@ namespace OsrDungeon
         private Transform target;
         private double startedAt;
         private bool moved;
+        private bool falling;
 
         /// <summary>True from the start of a fade until the screen is clear again.</summary>
         public bool IsBusy { get; private set; }
@@ -37,24 +38,27 @@ namespace OsrDungeon
 
         public void Fall(Transform landing)
         {
-            Begin(landing);
+            if (Begin(landing))
+                falling = true;
         }
 
         public void ClimbOut(Transform exit)
         {
-            Begin(exit);
+            if (Begin(exit))
+                falling = false;
         }
 
-        private void Begin(Transform destination)
+        private bool Begin(Transform destination)
         {
             if (IsBusy || destination == null)
-                return;
+                return false;
 
             IsBusy = true;
             moved = false;
             target = destination;
             startedAt = Time.timeAsDouble;
             body.linearVelocity = Vector2.zero;
+            return true;
         }
 
         private void Update()
@@ -69,6 +73,8 @@ namespace OsrDungeon
                 transform.position = target.position;
                 body.linearVelocity = Vector2.zero;
                 moved = true;
+                if (falling)
+                    SoundEffects.PlayRandom(this, profile.LandSounds);
             }
 
             if (fade == null || elapsed >= profile.FadeDuration * 2f)

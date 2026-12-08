@@ -36,6 +36,8 @@ namespace OsrDungeon
 
             collected = true;
             keys.Add(lockProfile);
+            if (lockProfile != null)
+                SoundEffects.PlayRandom(keys, lockProfile.KeyPickUpSounds);
             Destroy(gameObject);
         }
 

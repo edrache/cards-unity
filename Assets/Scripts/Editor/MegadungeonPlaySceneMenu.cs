@@ -94,6 +94,17 @@ namespace OsrDungeon.EditorTools
             followConfig.FindProperty("target").objectReferenceValue = player.transform;
             followConfig.ApplyModifiedPropertiesWithoutUndo();
 
+            const string ambiencePath = "Assets/OSRPrototype/Profiles/Ambience_Default.asset";
+            var ambienceProfile = AssetDatabase.LoadAssetAtPath<AmbienceProfile>(ambiencePath);
+            if (ambienceProfile == null)
+                Debug.LogError($"Megadungeon: missing profile asset {ambiencePath}.");
+            var ambience = camera.GetComponent<DungeonAmbience>();
+            if (ambience == null)
+                ambience = camera.AddComponent<DungeonAmbience>();
+            var ambienceConfig = new SerializedObject(ambience);
+            ambienceConfig.FindProperty("profile").objectReferenceValue = ambienceProfile;
+            ambienceConfig.ApplyModifiedPropertiesWithoutUndo();
+
             // One minute of light suits the small prototype room, not a hundred-room dungeon.
             const string longLanternPath = "Assets/OSRPrototype/Profiles/Lantern_Long.asset";
             var longLantern = AssetDatabase.LoadAssetAtPath<LanternProfile>(longLanternPath);

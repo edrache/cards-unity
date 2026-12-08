@@ -17,6 +17,7 @@ namespace OsrDungeon
         private float fullRadius;
         private float fullIntensity;
         private int displayedSeconds = -1;
+        private bool burntOut;
 
         private void Awake()
         {
@@ -63,6 +64,11 @@ namespace OsrDungeon
             remainingBar.anchorMax = new Vector2(remaining, 1f);
 
             playerLight.enabled = seconds > 0f;
+            if (seconds <= 0f && !burntOut)
+            {
+                burntOut = true;
+                SoundEffects.PlayRandom(playerLight, profile.BurnOutSounds);
+            }
             playerLight.pointLightOuterRadius = Mathf.Lerp(fullRadius * 0.45f, fullRadius, remaining);
             playerLight.intensity = fullIntensity * Mathf.Clamp01(remaining * 5f) * DraftFlicker();
 

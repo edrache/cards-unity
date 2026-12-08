@@ -11,11 +11,14 @@ namespace OsrDungeon
         [SerializeField, Min(0f)] private float latest = 2.3f;
         [SerializeField, Min(0.1f)] private float cue = 3.0f;
         [SerializeField, Min(0.1f)] private float range = 1.0f;
+        [Tooltip("Played on every handhold reached; one variant is picked at random.")]
+        [SerializeField] private AudioClip[] climbSounds = new AudioClip[0];
 
         public int Handholds => handholds;
         public float Earliest => earliest;
         public float Latest => latest;
         public float Cue => cue;
         public float Range => range;
+        public AudioClip[] ClimbSounds => climbSounds;
     }
 }

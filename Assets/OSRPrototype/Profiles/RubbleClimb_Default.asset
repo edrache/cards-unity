@@ -17,3 +17,6 @@ MonoBehaviour:
   latest: 2.3
   cue: 3
   range: 1
+  climbSounds:
+  - {fileID: 8300000, guid: 48a72ef75209742d58c55954e090aee7, type: 3}
+  - {fileID: 8300000, guid: d648b89f1349f4618bc0eedabc1ada1d, type: 3}

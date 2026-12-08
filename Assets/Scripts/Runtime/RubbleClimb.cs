@@ -49,8 +49,11 @@ namespace OsrDungeon
             if (pressed)
             {
                 if (!attempt.IsRunning)
+                {
                     attempt.Start(now);
-                else if (attempt.Confirm(now) == LockStep.Opened)
+                    SoundEffects.PlayRandom(this, profile.ClimbSounds);
+                }
+                else if (Climbed(attempt.Confirm(now)))
                 {
                     attempt = NewAttempt();
                     Hide();
@@ -74,6 +77,14 @@ namespace OsrDungeon
                 hud.ShowMessage(attempt.Reached > 0 ? "Keep climbing (Interact)" : "Rubble slope\nInteract  Climb out");
 
             return true;
+        }
+
+        /// <summary>Sounds every handhold reached; true once the top is reached.</summary>
+        private bool Climbed(LockStep step)
+        {
+            if (step == LockStep.Advanced || step == LockStep.Opened)
+                SoundEffects.PlayRandom(this, profile.ClimbSounds);
+            return step == LockStep.Opened;
         }
 
         private void Hide()

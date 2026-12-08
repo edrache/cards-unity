@@ -46,3 +46,26 @@ MonoBehaviour:
   sideOffset: 0.06
   angleJitter: 8
   positionJitter: 0.025
+  footsteps:
+  - {fileID: 8300000, guid: b16e98ea86fad4eb0b5c98d61dc1c212, type: 3}
+  - {fileID: 8300000, guid: fccaf9377ba634d2484035c5b47e5706, type: 3}
+  - {fileID: 8300000, guid: a46b0ee28a51447779fa883cff7760e9, type: 3}
+  - {fileID: 8300000, guid: eb7c949719b984e8d9a5b08f1e2f9978, type: 3}
+  - {fileID: 8300000, guid: 0b94503fc79bf44839ef4e29bc7761b7, type: 3}
+  - {fileID: 8300000, guid: f34bc11b8e9f34fee95b390458c8f7dc, type: 3}
+  footstepVolume: 0.5
+  landSounds:
+  - {fileID: 8300000, guid: b7076031ecf2a46dab73b0c2a5acd808, type: 3}
+  - {fileID: 8300000, guid: fa0ddf0e978d84b75b9be53c2026969a, type: 3}
+  doorOpenSounds:
+  - {fileID: 8300000, guid: 98786005241bc479891687f8979cb72c, type: 3}
+  - {fileID: 8300000, guid: 7bb1827d37496422886ba211f6913803, type: 3}
+  doorCloseSounds:
+  - {fileID: 8300000, guid: 7c11dbf36887041f8a6b7425423738cf, type: 3}
+  - {fileID: 8300000, guid: ac6466d644d0a44b789e2f250578df2c, type: 3}
+  lanternSetDownSounds:
+  - {fileID: 8300000, guid: b623d3de33aec4f7a8e87a4113e14b1e, type: 3}
+  - {fileID: 8300000, guid: bf1e45b0ec6f74bef881e534422a7780, type: 3}
+  lanternPickUpSounds:
+  - {fileID: 8300000, guid: 29601ba7ba485446da071e2731fe34ad, type: 3}
+  - {fileID: 8300000, guid: 70b03241cc12d47149ceeded46913361, type: 3}

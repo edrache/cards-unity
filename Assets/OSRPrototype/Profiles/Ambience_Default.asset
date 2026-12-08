@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7003c201d10674e85866c3a3be817598, type: 3}
+  m_Name: Ambience_Default
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.AmbienceProfile
+  loops:
+  - {fileID: 8300000, guid: 62d4b391c3ab24d4fbe79b071c7903a5, type: 3}
+  - {fileID: 8300000, guid: a9e6527f19f6540bea7a890f3a182df5, type: 3}
+  volume: 0.45
+  fadeIn: 3

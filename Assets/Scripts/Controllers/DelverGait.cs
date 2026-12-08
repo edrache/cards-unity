@@ -20,6 +20,9 @@ namespace OsrDungeon
 
         [SerializeField] private DelverProfile profile;
 
+        // Below this speed the gait is shuffling in place: no footfalls.
+        private const float MinFootstepSpeed = 0.3f;
+
         private Rigidbody2D body;
         private Vector3 torsoRest;
         private Vector3 torsoScale;
@@ -87,7 +90,10 @@ namespace OsrDungeon
             float target = Mathf.Clamp01(speed / profile.FullSwaySpeed);
             sway = Mathf.Lerp(sway, target, 1f - Mathf.Exp(-profile.SwayResponse * dt));
             // One full cycle is two steps.
+            int stepBefore = Mathf.FloorToInt(phase / Mathf.PI);
             phase = Mathf.Repeat(phase + (speed / profile.StepLength) * Mathf.PI * dt, Mathf.PI * 2f);
+            if (Mathf.FloorToInt(phase / Mathf.PI) != stepBefore && speed > MinFootstepSpeed)
+                SoundEffects.PlayRandom(this, profile.Footsteps, profile.FootstepVolume);
 
             float step = Mathf.Sin(phase);
             float stride = Mathf.Abs(Mathf.Cos(phase));

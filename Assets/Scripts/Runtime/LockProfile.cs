@@ -23,10 +23,20 @@ namespace OsrDungeon
         [SerializeField] private List<TumblerWindow> tumblers = new List<TumblerWindow> { new TumblerWindow() };
         [SerializeField, Min(0f)] private float keyOpenDuration = 0.6f;
         [SerializeField] private Color plateColor = new Color32(150, 150, 160, 255);
+        [Header("Sounds (one variant is picked at random)")]
+        [Tooltip("A locked door tried without the key, or a slipped tumbler.")]
+        [SerializeField] private AudioClip[] rattleSounds = new AudioClip[0];
+        [Tooltip("The bolt sliding: a key turned either way, or the last tumbler set.")]
+        [SerializeField] private AudioClip[] boltSounds = new AudioClip[0];
+        [Tooltip("A key of this lock type picked up from the floor.")]
+        [SerializeField] private AudioClip[] keyPickUpSounds = new AudioClip[0];
 
         public string DisplayName => displayName;
         public float KeyOpenDuration => keyOpenDuration;
         public Color PlateColor => plateColor;
+        public AudioClip[] RattleSounds => rattleSounds;
+        public AudioClip[] BoltSounds => boltSounds;
+        public AudioClip[] KeyPickUpSounds => keyPickUpSounds;
 
         public bool HasTumblers => tumblers != null && tumblers.Count > 0;
 

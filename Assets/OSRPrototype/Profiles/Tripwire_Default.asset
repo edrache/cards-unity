@@ -18,5 +18,12 @@ MonoBehaviour:
   wireAlpha: 0.04
   fireDelay: 0.3
   stepOverDuration: 1.5
-  click: {fileID: 0}
-  whoosh: {fileID: 0}
+  clicks:
+  - {fileID: 8300000, guid: 11ad81abf92764a5ab7d6f1b767cbfc2, type: 3}
+  - {fileID: 8300000, guid: fc60fa583b02a47939c79779fab38fa8, type: 3}
+  whooshes:
+  - {fileID: 8300000, guid: a765dcaf30c454555a085fa30056d824, type: 3}
+  - {fileID: 8300000, guid: 267448bc664a648dd9d7b6aaaeb222c2, type: 3}
+  bolts:
+  - {fileID: 8300000, guid: e0110b32b340441d6b9d6054f096271e, type: 3}
+  - {fileID: 8300000, guid: 9c48da9c347d746978572638450bc14f, type: 3}

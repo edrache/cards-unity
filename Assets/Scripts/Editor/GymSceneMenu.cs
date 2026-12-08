@@ -24,7 +24,7 @@ namespace OsrDungeon.EditorTools
         private const string ProfilePath = ArtPath + "Profiles/";
         private static readonly string[] RequiredProfiles =
         {
-            "Delver_Default", "Lantern_Long", "Trapdoor_Default", "Tripwire_Default", "RubbleClimb_Default",
+            "Delver_Default", "Lantern_Long", "Ambience_Default", "Trapdoor_Default", "Tripwire_Default", "RubbleClimb_Default",
             "Furniture_DiningTable", "Furniture_CookingHearth", "Furniture_PantryShelf",
             "Furniture_CrackedBarrel", "Furniture_PrisonCot", "Furniture_GuardTable", "Furniture_CellShackles",
             "Furniture_WeaponRack", "Furniture_Workbench", "Furniture_ForgeAnvil",
@@ -171,6 +171,11 @@ namespace OsrDungeon.EditorTools
             if (follow == null)
                 follow = camera.AddComponent<CameraFollow>();
             Set(follow, "target", player.transform);
+
+            var ambience = camera.GetComponent<DungeonAmbience>();
+            if (ambience == null)
+                ambience = camera.AddComponent<DungeonAmbience>();
+            Set(ambience, "profile", LoadProfile<AmbienceProfile>("Ambience_Default"));
 
 
             Set(player.GetComponent<DelverHands>(), "farAlcove", null);

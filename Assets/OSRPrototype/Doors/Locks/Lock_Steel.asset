@@ -28,3 +28,12 @@ MonoBehaviour:
     cueDuration: 0.95
   keyOpenDuration: 0.6
   plateColor: {r: 0.6666667, g: 0.8039216, b: 0.9411765, a: 1}
+  rattleSounds:
+  - {fileID: 8300000, guid: 72fe05ce12a3b4a789f1c4a4904c2d3e, type: 3}
+  - {fileID: 8300000, guid: b99f16ffb89df4418abe6d924889fb46, type: 3}
+  boltSounds:
+  - {fileID: 8300000, guid: 008a46a1904744f309aa5e1d799c8571, type: 3}
+  - {fileID: 8300000, guid: 762f35918fa6e42c3ba8cdc46e8b4854, type: 3}
+  keyPickUpSounds:
+  - {fileID: 8300000, guid: e39e9133e025c48e1a8d61f12a7d5aaf, type: 3}
+  - {fileID: 8300000, guid: f12b67c66701a4ab28db51ea8e3f6e1c, type: 3}

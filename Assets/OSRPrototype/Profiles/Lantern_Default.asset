@@ -13,3 +13,6 @@ MonoBehaviour:
   m_Name: Lantern_Default
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.LanternProfile
   burnDuration: 60
+  burnOutSounds:
+  - {fileID: 8300000, guid: 832c312f9dce542b98dcddeff98734f6, type: 3}
+  - {fileID: 8300000, guid: 521b0e671ea354ed48c94b33fb9535e9, type: 3}

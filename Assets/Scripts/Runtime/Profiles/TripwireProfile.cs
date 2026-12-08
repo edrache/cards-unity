@@ -16,8 +16,11 @@ namespace OsrDungeon
         [Tooltip("Read when play starts; edits during play apply from the next run.")]
         [SerializeField, Min(0f)] private float fireDelay = 0.3f;
         [SerializeField, Min(0.1f)] private float stepOverDuration = 1.5f;
-        [SerializeField] private AudioClip click;
-        [SerializeField] private AudioClip whoosh;
+        [Header("Sounds (one variant is picked at random)")]
+        [SerializeField] private AudioClip[] clicks = new AudioClip[0];
+        [SerializeField] private AudioClip[] whooshes = new AudioClip[0];
+        [Tooltip("The bolts leaving the holes and striking stone.")]
+        [SerializeField] private AudioClip[] bolts = new AudioClip[0];
 
         public float LaneRadius => laneRadius;
         public float VisibilityRadius => visibilityRadius;
@@ -25,7 +28,8 @@ namespace OsrDungeon
         public float WireAlpha => wireAlpha;
         public float FireDelay => fireDelay;
         public float StepOverDuration => stepOverDuration;
-        public AudioClip Click => click;
-        public AudioClip Whoosh => whoosh;
+        public AudioClip[] Clicks => clicks;
+        public AudioClip[] Whooshes => whooshes;
+        public AudioClip[] Bolts => bolts;
     }
 }

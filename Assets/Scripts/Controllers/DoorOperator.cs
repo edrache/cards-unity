@@ -221,12 +221,14 @@ namespace OsrDungeon
                 active = door;
                 aim.Reach(0.13f);
                 door.Close();
+                SoundEffects.PlayRandom(this, profile.DoorCloseSounds);
                 StartSecuring(true, now);
                 return;
             }
 
             if (!door.CanUnbarFrom(body.position))
             {
+                Rattle(door);
                 Feedback("It does not budge.", now);
                 return;
             }
@@ -271,8 +273,27 @@ namespace OsrDungeon
         private void CompleteTimed(double now)
         {
             action = Action.None;
-            active.Open();
+            if (timedUsesKey)
+                PlayLock(active, active.Lock.BoltSounds);
+            OpenDoor();
             Feedback("Door open", now);
+        }
+
+        private void OpenDoor()
+        {
+            active.Open();
+            SoundEffects.PlayRandom(this, profile.DoorOpenSounds);
+        }
+
+        private void Rattle(Door door)
+        {
+            PlayLock(door, door.Lock != null ? door.Lock.RattleSounds : null);
+        }
+
+        private void PlayLock(Door door, AudioClip[] clips)
+        {
+            if (door.Lock != null)
+                SoundEffects.PlayRandom(this, clips);
         }
 
         private float UpdateSecuring(bool held, double now)
@@ -302,6 +323,7 @@ namespace OsrDungeon
             if (locking)
             {
                 active.LockWithKey();
+                PlayLock(active, active.Lock.BoltSounds);
                 Feedback("Door locked", now);
             }
             else
@@ -337,13 +359,16 @@ namespace OsrDungeon
             {
                 case LockStep.Opened:
                     action = Action.None;
-                    active.Open();
+                    PlayLock(active, active.Lock.BoltSounds);
+                    OpenDoor();
                     Feedback("Door open", now);
                     break;
                 case LockStep.Early:
+                    Rattle(active);
                     Feedback(single ? "Too early." : "Too early - a tumbler slipped.", now);
                     break;
                 case LockStep.Late:
+                    Rattle(active);
                     Feedback(single ? "Too late." : "Too late - a tumbler slipped.", now);
                     break;
             }

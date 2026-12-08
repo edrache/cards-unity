@@ -122,7 +122,7 @@ namespace OsrDungeon
                 intactWire.enabled = false;
             if (cutWire != null)
                 cutWire.enabled = true;
-            Play(profile.Click);
+            Play(profile.Clicks);
             return true;
         }
 
@@ -151,7 +151,8 @@ namespace OsrDungeon
             }
 
             firedAt = Time.timeAsDouble;
-            Play(profile.Whoosh);
+            Play(profile.Whooshes);
+            Play(profile.Bolts);
         }
 
         /// <summary>Distance the bolt flies along its lane, and the target it hits there if any.</summary>
@@ -243,10 +244,9 @@ namespace OsrDungeon
             return extent;
         }
 
-        private void Play(AudioClip clip)
+        private void Play(AudioClip[] clips)
         {
-            if (sound != null && clip != null)
-                sound.PlayOneShot(clip);
+            SoundEffects.PlayRandom(sound != null ? sound : this, clips);
         }
     }
 }

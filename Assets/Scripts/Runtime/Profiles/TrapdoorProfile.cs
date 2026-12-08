@@ -9,9 +9,12 @@ namespace OsrDungeon
         [SerializeField, Min(0.1f)] private float draftRadius = 2.5f;
         [SerializeField] private Sprite closedSprite;
         [SerializeField] private Sprite openSprite;
+        [Tooltip("The lid dropping open; one variant is picked at random.")]
+        [SerializeField] private AudioClip[] openSounds = new AudioClip[0];
 
         public float DraftRadius => draftRadius;
         public Sprite ClosedSprite => closedSprite;
         public Sprite OpenSprite => openSprite;
+        public AudioClip[] OpenSounds => openSounds;
     }
 }
