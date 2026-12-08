@@ -76,6 +76,8 @@ namespace OsrDungeon.EditorTools
             gaitData.FindProperty("head").objectReferenceValue = head;
             gaitData.FindProperty("leftHand").objectReferenceValue = leftHand;
             gaitData.FindProperty("rightHand").objectReferenceValue = rightHand;
+            gaitData.FindProperty("profile").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<DelverProfile>("Assets/OSRPrototype/Profiles/Delver_Default.asset");
             gaitData.ApplyModifiedProperties();
 
             EditorSceneManager.MarkSceneDirty(aim.gameObject.scene);

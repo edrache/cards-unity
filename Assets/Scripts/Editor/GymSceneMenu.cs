@@ -21,6 +21,18 @@ namespace OsrDungeon.EditorTools
         private const string ScenePath = "Assets/Scenes/Gym.unity";
         private const string ArtPath = "Assets/OSRPrototype/";
         private const string GymRootName = "Gym";
+        private const string ProfilePath = ArtPath + "Profiles/";
+        private static readonly string[] RequiredProfiles =
+        {
+            "Delver_Default", "Lantern_Long", "Trapdoor_Default", "Tripwire_Default", "RubbleClimb_Default",
+            "Furniture_DiningTable", "Furniture_CookingHearth", "Furniture_PantryShelf",
+            "Furniture_CrackedBarrel", "Furniture_PrisonCot", "Furniture_GuardTable", "Furniture_CellShackles",
+            "Furniture_WeaponRack", "Furniture_Workbench", "Furniture_ForgeAnvil",
+            "Furniture_StoneAltar", "Furniture_BrokenStatue", "Furniture_StatueHead",
+            "Furniture_CrackedSarcophagus", "Furniture_UrnNiche", "Furniture_TorchSconce",
+            "Furniture_OilJug", "Furniture_BrokenPillar", "Furniture_FadedBanner",
+            "Furniture_AbandonedPack", "Furniture_StoneCistern"
+        };
         private const float Tile = 0.5f;
 
         private static readonly string[] KeptRoots = { "Dungeon Camera", "Prototype HUD", "Black Ambient", "Delver", "Dungeon", "Event System" };
@@ -35,9 +47,37 @@ namespace OsrDungeon.EditorTools
             "Doors/Door_Locked_Iron.prefab", "Doors/Door_Locked_Steel.prefab"
         };
 
+        private static readonly (string Prefab, float X, float Y)[] ZooProps =
+        {
+            ("PantryShelf", 101.5f, 20.25f),
+            ("CookingHearth", 108.5f, 20.25f),
+            ("PrisonCot", 101.5f, 16.5f),
+            ("CrackedBarrel", 105f, 16.5f),
+            ("DiningTable", 108.5f, 16.5f),
+            ("GuardTable", 115.5f, 20.25f),
+            ("CellShackles", 120f, 20.25f),
+            ("WeaponRack", 124.5f, 20.25f),
+            ("Workbench", 116.5f, 16.5f),
+            ("ForgeAnvil", 123.5f, 16.5f),
+            ("StoneAltar", 131.5f, 17.75f),
+            ("BrokenStatue", 135.5f, 17.75f),
+            ("StatueHead", 136.38f, 17.46f),
+            ("CrackedSarcophagus", 140.5f, 17.75f),
+            ("UrnNiche", 132f, 23.65f),
+            ("TorchSconce", 140.5f, 23.75f),
+            ("OilJug", 147f, 20f),
+            ("BrokenPillar", 149f, 16.5f),
+            ("FadedBanner", 158.5f, 23.45f),
+            ("AbandonedPack", 153f, 19.4f),
+            ("StoneCistern", 157.75f, 17.5f)
+        };
+
         [MenuItem("OSR/Open Gym")]
         public static void OpenGym()
         {
+            if (!StationAssetsExist())
+                return;
+
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
@@ -64,6 +104,9 @@ namespace OsrDungeon.EditorTools
         [MenuItem("OSR/Rebuild Gym Stations")]
         public static void RebuildGym()
         {
+            if (!StationAssetsExist())
+                return;
+
             Scene scene = SceneManager.GetActiveScene();
             if (scene.path != ScenePath)
             {
@@ -129,14 +172,6 @@ namespace OsrDungeon.EditorTools
                 follow = camera.AddComponent<CameraFollow>();
             Set(follow, "target", player.transform);
 
-            // Ten minutes of light: the gym is for testing, not for the light budget.
-            var light = Object.FindAnyObjectByType<ExpeditionLight>();
-            if (light != null)
-            {
-                var config = new SerializedObject(light);
-                config.FindProperty("burnDuration").floatValue = 600f;
-                config.ApplyModifiedPropertiesWithoutUndo();
-            }
 
             Set(player.GetComponent<DelverHands>(), "farAlcove", null);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -184,9 +219,7 @@ namespace OsrDungeon.EditorTools
 
             BuildTracksStation(context, floor, player);
 
-            // Free bay for the next element, at the east end of the aisle.
-            AddRect(floor, 98, 14, 111, 21);
-            context.Label("NEXT ELEMENT", Tiles(105, 20.6f));
+            BuildZooStation(context, floor);
 
             PaintTiles(grid, floor);
 
@@ -197,9 +230,14 @@ namespace OsrDungeon.EditorTools
             SetArray(player.GetComponent<PrototypePlayer>(), "tripwires", tripwires);
             Set(tripwire, "lantern", new SerializedObject(hands).FindProperty("lantern").objectReferenceValue);
             SetArray(player.GetComponent<PrototypePlayer>(), "climbs", climbs);
+            Set(player.GetComponent<DelverFall>(), "profile", LoadProfile<DelverProfile>("Delver_Default"));
             var light = Object.FindAnyObjectByType<ExpeditionLight>();
             if (light != null)
+            {
                 SetArray(light, "drafts", trapdoors);
+                // Ten minutes of light: the gym is for testing, not for the light budget.
+                Set(light, "profile", LoadProfile<LanternProfile>("Lantern_Long"));
+            }
 
             EditorSceneManager.MarkSceneDirty(scene);
             return true;
@@ -262,6 +300,7 @@ namespace OsrDungeon.EditorTools
 
             var exit = context.Child($"{name} Exit", Tiles(passageLeft + passageWidth * 0.5f, 10.5f), pit);
             var climb = rubble.gameObject.AddComponent<RubbleClimb>();
+            Set(climb, "profile", LoadProfile<RubbleClimbProfile>("RubbleClimb_Default"));
             Set(climb, "hud", hud);
             Set(climb, "exitPoint", exit);
             climbs.Add(climb);
@@ -286,14 +325,11 @@ namespace OsrDungeon.EditorTools
             Set(trapdoor, "lid", lid);
             Set(trapdoor, "hinge", hinge);
             Set(trapdoor, "lidRenderer", renderer);
-            Set(trapdoor, "closedSprite", context.LidClosed);
-            Set(trapdoor, "openSprite", context.LidOpen);
+            var profile = LoadProfile<TrapdoorProfile>("Trapdoor_Default");
+            Set(trapdoor, "profile", profile);
             Set(trapdoor, "poleSocket", socket);
             Set(trapdoor, "pitLanding", landing);
-            var config = new SerializedObject(trapdoor);
-            config.FindProperty("draftRadius").floatValue = 2f;
-            config.ApplyModifiedPropertiesWithoutUndo();
-            renderer.sprite = context.LidClosed;
+            renderer.sprite = profile.ClosedSprite;
             return trapdoor;
         }
 
@@ -340,6 +376,7 @@ namespace OsrDungeon.EditorTools
             }
 
             var tripwire = wireObject.AddComponent<Tripwire>();
+            Set(tripwire, "profile", LoadProfile<TripwireProfile>("Tripwire_Default"));
             SetArray(tripwire, "holes", holes);
             SetArray(tripwire, "bolts", bolts);
             Set(tripwire, "intactWire", intact);
@@ -366,22 +403,11 @@ namespace OsrDungeon.EditorTools
                 EnsureSubstance(SubstanceKind.Mud, new Color(0.35f, 0.24f, 0.14f, 0.9f), 12, 180f, 900f)
             };
 
-            // Floor tiles draw at -3 and the delver from 5 up; patches sit just above the floor, prints above them.
             for (int n = 0; n < substances.Length; n++)
             {
                 SubstanceDefinition substance = substances[n];
                 SubstanceProfile profile = substance.Profile;
-                Vector2 at = Tiles(67 + 7 * n, 16f);
-                var patchObject = context.Child($"{substance.Kind} Patch", at).gameObject;
-                SpriteRenderer sprite = context.AddSprite("Patch", context.Patch, patchObject.transform, Vector2.zero, (n % 2) * 180f, 2.4f);
-                sprite.color = substance.Color;
-                sprite.sortingOrder = -2;
-                var trigger = patchObject.AddComponent<BoxCollider2D>();
-                trigger.isTrigger = true;
-                trigger.size = new Vector2(0.9f, 0.68f);
-                var patch = patchObject.AddComponent<SubstancePatch>();
-                Set(patch, "definition", substance);
-                Set(patch, "sprite", sprite);
+                BuildSubstancePatch(context, $"{substance.Kind} Patch", substance, Tiles(67 + 7 * n, 16f), (n % 2) * 180f);
                 context.Label($"{substance.Kind}\n{profile.StepsOnFeet} steps / {profile.SecondsOnFeet:0} s\nprints {profile.PrintLifetime:0} s",
                     Tiles(67 + 7 * n, 18.4f));
             }
@@ -399,9 +425,26 @@ namespace OsrDungeon.EditorTools
             if (maker == null)
                 maker = player.AddComponent<TrackMaker>();
             Set(maker, "field", field);
+            Set(maker, "profile", LoadProfile<DelverProfile>("Delver_Default"));
             var aim = player.GetComponent<DelverAim>();
             if (aim != null)
                 Set(maker, "facing", new SerializedObject(aim).FindProperty("rig").objectReferenceValue);
+        }
+
+        private static void BuildSubstancePatch(Context context, string name, SubstanceDefinition substance,
+            Vector2 position, float angle, Transform parent = null)
+        {
+            var patchObject = context.Child(name, position, parent);
+            SpriteRenderer sprite = context.AddSprite("Patch", context.Patch, patchObject, Vector2.zero, angle, 2.4f);
+            sprite.color = substance.Color;
+            // Patches sit above floor tiles (-3) and under prints (-1).
+            sprite.sortingOrder = -2;
+            var trigger = patchObject.gameObject.AddComponent<BoxCollider2D>();
+            trigger.isTrigger = true;
+            trigger.size = new Vector2(0.9f, 0.68f);
+            var patch = patchObject.gameObject.AddComponent<SubstancePatch>();
+            Set(patch, "definition", substance);
+            Set(patch, "sprite", sprite);
         }
 
         private static SubstanceDefinition EnsureSubstance(SubstanceKind kind, Color color, int steps, float seconds, float lifetime)
@@ -421,6 +464,26 @@ namespace OsrDungeon.EditorTools
             return created;
         }
 
+        private static void BuildZooStation(Context context, HashSet<Vector2Int> floor)
+        {
+            AddRect(floor, 98, 14, 161, 23);
+            context.Label("ZOO / FURNITURE\nWalk into furniture to push\nPush near a corner to turn", Tiles(105, 22.65f));
+            context.Label("GUARDROOM AND WORKSHOP", Tiles(120, 22.65f));
+            context.Label("CHAPEL AND CRYPT", Tiles(136, 21.75f));
+            context.Label("STORES AND CISTERN", Tiles(151.5f, 22.65f));
+            Transform station = context.Child("Zoo", Tiles(105, 18));
+            foreach (var (prefabName, x, y) in ZooProps)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<Furniture>($"{ArtPath}Furniture/{prefabName}.prefab");
+                context.Instantiate(prefab.gameObject, Tiles(x, y, 0), station);
+            }
+
+            var oil = AssetDatabase.LoadAssetAtPath<SubstanceDefinition>(ArtPath + "Substances/Oil.asset");
+            var water = AssetDatabase.LoadAssetAtPath<SubstanceDefinition>(ArtPath + "Substances/Water.asset");
+            BuildSubstancePatch(context, "Spilled Oil", oil, Tiles(148.1f, 19.1f), 180f, station);
+            BuildSubstancePatch(context, "Cistern Splash", water, Tiles(156.4f, 16.4f), 0f, station);
+        }
+
         /// <summary>Makes the delver a bolt target that a hit knocks down.</summary>
         private static void WireBoltTarget(GameObject player, DelverHands hands)
         {
@@ -432,6 +495,7 @@ namespace OsrDungeon.EditorTools
                 hold = player.AddComponent<DelverHold>();
 
             Set(hold, "target", target);
+            Set(hold, "profile", LoadProfile<DelverProfile>("Delver_Default"));
             Set(hold, "hands", hands);
             var body = player.GetComponentsInChildren<SpriteRenderer>(true)
                 .Where(renderer => renderer.name == "Torso" || renderer.name == "Head" || renderer.name == "Hand Sprite")
@@ -502,6 +566,48 @@ namespace OsrDungeon.EditorTools
             target.position = new Vector3(position.x, position.y, target.position.z);
         }
 
+        /// <summary>Profile assets hold the tuning numbers; the builder only assigns them.</summary>
+        private static bool StationAssetsExist()
+        {
+            bool ok = true;
+            foreach (string name in RequiredProfiles)
+            {
+                if (AssetDatabase.LoadAssetAtPath<ScriptableObject>($"{ProfilePath}{name}.asset") == null)
+                {
+                    Debug.LogError($"Gym: missing profile asset {ProfilePath}{name}.asset.");
+                    ok = false;
+                }
+            }
+
+            foreach (var (prefab, _, _) in ZooProps)
+            {
+                string path = $"{ArtPath}Furniture/{prefab}.prefab";
+                var furniture = AssetDatabase.LoadAssetAtPath<Furniture>(path);
+                if (furniture == null)
+                {
+                    Debug.LogError($"Gym: missing furniture prefab {path}.");
+                    ok = false;
+                    continue;
+                }
+
+                foreach (var piece in furniture.GetComponentsInChildren<Furniture>(true))
+                {
+                    if (new SerializedObject(piece).FindProperty("profile").objectReferenceValue != null)
+                        continue;
+
+                    Debug.LogError($"Gym: missing furniture profile on {piece.name} in {path}.");
+                    ok = false;
+                }
+            }
+
+            return ok;
+        }
+
+        private static T LoadProfile<T>(string name) where T : ScriptableObject
+        {
+            return AssetDatabase.LoadAssetAtPath<T>($"{ProfilePath}{name}.asset");
+        }
+
         private static GameObject Root(Scene scene, string name)
         {
             return scene.GetRootGameObjects().FirstOrDefault(root => root.name == name);
@@ -556,8 +662,6 @@ namespace OsrDungeon.EditorTools
                 font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 var plate = dungeon.Find("Pressure Plate");
                 LitMaterial = plate != null ? plate.GetComponent<SpriteRenderer>().sharedMaterial : null;
-                LidClosed = LoadSprite(ArtPath + "TrapdoorClosed.png");
-                LidOpen = LoadSprite(ArtPath + "TrapdoorOpen.png");
                 WallHole = LoadSprite(ArtPath + "Tripwire/WallHole.png");
                 WireIntact = LoadSprite(ArtPath + "Tripwire/WireIntact.png");
                 WireCut = LoadSprite(ArtPath + "Tripwire/WireCut.png");
@@ -570,8 +674,6 @@ namespace OsrDungeon.EditorTools
             }
 
             public Material LitMaterial { get; }
-            public Sprite LidClosed { get; }
-            public Sprite LidOpen { get; }
             public Sprite Rubble { get; }
             public Sprite WallHole { get; }
             public Sprite WireIntact { get; }
@@ -589,9 +691,9 @@ namespace OsrDungeon.EditorTools
                 return child;
             }
 
-            public void Instantiate(GameObject prefab, Vector3 position)
+            public void Instantiate(GameObject prefab, Vector3 position, Transform parent = null)
             {
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root);
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent != null ? parent : root);
                 instance.transform.position = position;
             }
 

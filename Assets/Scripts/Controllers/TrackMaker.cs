@@ -14,15 +14,7 @@ namespace OsrDungeon
         [SerializeField] private TrackField field;
         [Tooltip("Transform whose up axis is where the creature faces (the delver's aim rig). Empty: prints follow the direction of travel.")]
         [SerializeField] private Transform facing;
-        [SerializeField] private FootKind foot = FootKind.Boot;
-        [Tooltip("Distance between two prints (world units); matches the delver's gait step.")]
-        [SerializeField, Min(0.05f)] private float strideLength = 0.36f;
-        [Tooltip("How far left and right prints sit from the line of travel (world units).")]
-        [SerializeField, Range(0f, 0.2f)] private float sideOffset = 0.06f;
-        [Tooltip("Largest random turn of a print away from the facing (degrees), so a trail looks natural.")]
-        [SerializeField, Range(0f, 30f)] private float angleJitter = 8f;
-        [Tooltip("Largest random shift of a print from its ideal spot (world units).")]
-        [SerializeField, Range(0f, 0.1f)] private float positionJitter = 0.025f;
+        [SerializeField] private DelverProfile profile;
 
         private readonly FootLoad load = new FootLoad();
         // Patches overlapped now, in the order they were entered, with the number of colliders inside each.
@@ -33,6 +25,15 @@ namespace OsrDungeon
         private FootSide nextSide = FootSide.Left;
 
         public FootLoad Load => load;
+
+        private void Awake()
+        {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(DelverProfile)}", this);
+                enabled = false;
+            }
+        }
 
         private void OnEnable()
         {
@@ -76,16 +77,16 @@ namespace OsrDungeon
             lastPosition = position;
 
             // A teleport (a fall, a climb out) must not stretch a chain of prints across the jump.
-            if (moved.sqrMagnitude > 4f * strideLength * strideLength)
+            if (moved.sqrMagnitude > 4f * profile.StrideLength * profile.StrideLength)
             {
                 anchor = position;
                 return;
             }
 
-            while ((position - anchor).sqrMagnitude >= strideLength * strideLength)
+            while ((position - anchor).sqrMagnitude >= profile.StrideLength * profile.StrideLength)
             {
                 Vector2 direction = (position - anchor).normalized;
-                anchor += direction * strideLength;
+                anchor += direction * profile.StrideLength;
                 Step(anchor, direction);
             }
         }
@@ -101,13 +102,13 @@ namespace OsrDungeon
             // Feet sit either side of where the body faces; the toe points that way too.
             Vector2 forward = facing != null ? (Vector2)facing.up : direction;
             Vector2 left = new Vector2(-forward.y, forward.x);
-            Vector2 at = centre + left * (side == FootSide.Left ? sideOffset : -sideOffset)
-                + Random.insideUnitCircle * positionJitter;
+            Vector2 at = centre + left * (side == FootSide.Left ? profile.SideOffset : -profile.SideOffset)
+                + Random.insideUnitCircle * profile.PositionJitter;
             float angle = Mathf.Atan2(forward.y, forward.x) * Mathf.Rad2Deg - 90f
-                + Random.Range(-angleJitter, angleJitter);
-            SubstanceProfile profile = load.Profile;
-            field.Add(new TrackRecord(at.x, at.y, angle, profile.Kind, GetInstanceID(), foot, TrackShape.Footprint,
-                side, now, strength, profile.PrintLifetime));
+                + Random.Range(-profile.AngleJitter, profile.AngleJitter);
+            SubstanceProfile substance = load.Profile;
+            field.Add(new TrackRecord(at.x, at.y, angle, substance.Kind, GetInstanceID(), profile.Foot, TrackShape.Footprint,
+                side, now, strength, substance.PrintLifetime));
         }
 
         private SubstancePatch NewestPatch()

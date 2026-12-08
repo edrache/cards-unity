@@ -33,10 +33,7 @@ namespace OsrDungeon
         [SerializeField] private GraphicRaycaster interfaceRaycaster;
         [SerializeField] private Transform rig;
         [SerializeField] private Transform rightHand;
-        [Tooltip("How far the pointer may move from the delver with empty hands (world units).")]
-        [SerializeField, Min(0.1f)] private float pointerRange = 1.45f;
-        [Tooltip("Pointer movement per pixel of mouse movement, relative to the screen.")]
-        [SerializeField, Min(0.05f)] private float pointerSensitivity = 1f;
+        [SerializeField] private DelverProfile profile;
 
         private readonly List<RaycastHit2D> reachHits = new List<RaycastHit2D>();
         private readonly List<RaycastResult> interfaceHits = new List<RaycastResult>();
@@ -58,11 +55,17 @@ namespace OsrDungeon
         /// <summary>True on the frame a click captured the mouse; that click must not act in the world.</summary>
         public bool CapturedThisFrame { get; private set; }
 
-        /// <summary>The pointer's current limit: <see cref="pointerRange"/> or a longer reach asked for this frame.</summary>
-        public float PointerRange => Mathf.Max(pointerRange, requestedRange);
+        /// <summary>The pointer's current limit: <see cref="DelverProfile.PointerRange"/> or a longer reach asked for this frame.</summary>
+        public float PointerRange => Mathf.Max(profile.PointerRange, requestedRange);
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(DelverProfile)}", this);
+                enabled = false;
+                return;
+            }
             body = GetComponent<Rigidbody2D>();
             rightRest = rightHand.localPosition;
         }
@@ -100,7 +103,7 @@ namespace OsrDungeon
             Vector2 origin = transform.position;
             float depth = dungeonCamera.WorldToScreenPoint(origin).z;
             if (Captured)
-                pointerOffset += Mouse.current.delta.ReadValue() * (WorldUnitsPerPixel(depth) * pointerSensitivity);
+                pointerOffset += Mouse.current.delta.ReadValue() * (WorldUnitsPerPixel(depth) * profile.PointerSensitivity);
 
             pointerOffset = Vector2.ClampMagnitude(pointerOffset, PointerRange);
             requestedRange = 0f;

@@ -95,11 +95,15 @@ namespace OsrDungeon.EditorTools
             followConfig.ApplyModifiedPropertiesWithoutUndo();
 
             // One minute of light suits the small prototype room, not a hundred-room dungeon.
+            const string longLanternPath = "Assets/OSRPrototype/Profiles/Lantern_Long.asset";
+            var longLantern = AssetDatabase.LoadAssetAtPath<LanternProfile>(longLanternPath);
+            if (longLantern == null)
+                Debug.LogError($"Megadungeon: missing profile asset {longLanternPath}.");
             var light = Object.FindAnyObjectByType<ExpeditionLight>();
-            if (light != null)
+            if (light != null && longLantern != null)
             {
                 var lightConfig = new SerializedObject(light);
-                lightConfig.FindProperty("burnDuration").floatValue = 600f;
+                lightConfig.FindProperty("profile").objectReferenceValue = longLantern;
                 lightConfig.ApplyModifiedPropertiesWithoutUndo();
             }
 

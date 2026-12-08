@@ -1,0 +1,21 @@
+using UnityEngine;
+
+namespace OsrDungeon
+{
+    /// <summary>Shared tuning for every <see cref="RubbleClimb"/> that references it.</summary>
+    [CreateAssetMenu(menuName = "OSR/Profiles/Rubble Climb", fileName = "RubbleClimb_")]
+    public sealed class RubbleClimbProfile : ScriptableObject
+    {
+        [SerializeField, Min(1)] private int handholds = 5;
+        [SerializeField, Min(0f)] private float earliest = 1.6f;
+        [SerializeField, Min(0f)] private float latest = 2.3f;
+        [SerializeField, Min(0.1f)] private float cue = 3.0f;
+        [SerializeField, Min(0.1f)] private float range = 1.0f;
+
+        public int Handholds => handholds;
+        public float Earliest => earliest;
+        public float Latest => latest;
+        public float Cue => cue;
+        public float Range => range;
+    }
+}

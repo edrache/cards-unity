@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Serialization;
 
 namespace OsrDungeon
 {
@@ -22,10 +21,7 @@ namespace OsrDungeon
         [Tooltip("Tripwires the pole can cut.")]
         [SerializeField] private Tripwire[] tripwires = new Tripwire[0];
         [SerializeField] private PointerReticle reticle;
-        [SerializeField, Min(0.1f)] private float pickupRange = 0.85f;
-        [FormerlySerializedAs("twoHandedPoleRange")]
-        [Tooltip("Pole reach used when no pressure plate trap is assigned.")]
-        [SerializeField, Min(0.1f)] private float poleRange = 2.5f;
+        [SerializeField] private DelverProfile profile;
 
         private readonly Collider2D[] poleTouches = new Collider2D[8];
         private DelverAim aim;
@@ -49,10 +45,19 @@ namespace OsrDungeon
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
         // Trap and far alcove are optional: generated dungeons do not contain them yet.
-        private float PoleRange => trap != null ? trap.ProbeRange : poleRange;
+        // Elements disable themselves when their profile is missing; treat them as absent.
+        private bool PlateActive => trap != null && trap.isActiveAndEnabled;
+        private static bool IsActive(Behaviour element) => element != null && element.isActiveAndEnabled;
+        private float PoleRange => PlateActive ? trap.ProbeRange : profile.PoleRange;
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(DelverProfile)}", this);
+                enabled = false;
+                return;
+            }
             body = GetComponent<Rigidbody2D>();
             TryGetComponent(out fall);
             TryGetComponent(out hold);
@@ -83,6 +88,10 @@ namespace OsrDungeon
 
         private void OnDisable()
         {
+            // Awake stopped early for a missing profile: nothing was set up to undo.
+            if (profile == null)
+                return;
+
             lanternAction.Disable();
             probeAction.Disable();
             foreach (Trapdoor trapdoor in trapdoors)
@@ -96,8 +105,9 @@ namespace OsrDungeon
 
         private void OnDestroy()
         {
-            lanternAction.Dispose();
-            probeAction.Dispose();
+            // Null when Awake stopped early for a missing profile.
+            lanternAction?.Dispose();
+            probeAction?.Dispose();
         }
 
         private void Update()
@@ -124,7 +134,7 @@ namespace OsrDungeon
             if (probeAction.WasPressedThisFrame()
                 && !(probeAction.activeControl?.device is Mouse && !aim.Captured))
             {
-                if (trap != null && (probeAction.activeControl?.device is Gamepad || !aim.HasPointer))
+                if (PlateActive && (probeAction.activeControl?.device is Gamepad || !aim.HasPointer))
                     UsePole(trap.transform.position);
                 else
                     UsePoleAtPointer();
@@ -148,14 +158,14 @@ namespace OsrDungeon
             }
             else if (!HoldsLantern && ((Vector2)lantern.position - pointer).sqrMagnitude < 0.3f * 0.3f)
             {
-                bool reach = aim.CanReach(lantern.position, pickupRange);
+                bool reach = aim.CanReach(lantern.position, profile.PickupRange);
                 reticle.Offer(reach ? $"{pointerLantern}  Pick up the lantern" : "Lantern\nToo far to reach",
                     reach, PointerReticle.PriorityTarget);
             }
 
             foreach (Tripwire tripwire in tripwires)
             {
-                if (tripwire != null && tripwire.CanStepOver(body) && tripwire.IsStruckAt(pointer))
+                if (IsActive(tripwire) && tripwire.CanStepOver(body) && tripwire.IsStruckAt(pointer))
                     reticle.Offer($"{pointerInteract}  Step over the wire", true, PointerReticle.PriorityTarget);
             }
 
@@ -196,7 +206,7 @@ namespace OsrDungeon
                 HoldsLantern = false;
                 feedbackUntil = 0;
             }
-            else if (aim.CanReach(lantern.position, pickupRange))
+            else if (aim.CanReach(lantern.position, profile.PickupRange))
             {
                 lantern.SetParent(lanternHand, false);
                 lantern.localPosition = lanternGrip;
@@ -237,7 +247,7 @@ namespace OsrDungeon
             if (!hit.HitSolid && TryStrikeTrapdoor(hit))
                 return;
 
-            bool wedged = !hit.HitSolid && trap != null && trap.Target.OverlapPoint(hit.Point) && trap.Wedge();
+            bool wedged = !hit.HitSolid && PlateActive && trap.Target.OverlapPoint(hit.Point) && trap.Wedge();
             poleFeedback.Strike(hit, wedged ? PoleTone.Jammed : hit.HitSolid ? PoleTone.Wall : PoleTone.Floor);
             if (wedged)
                 ShowFeedback("The pole wedged the plate. The passage is clear.");
@@ -248,7 +258,7 @@ namespace OsrDungeon
         {
             foreach (Tripwire tripwire in tripwires)
             {
-                if (tripwire == null || !tripwire.IsStruckAt(hit.Point))
+                if (!IsActive(tripwire) || !tripwire.IsStruckAt(hit.Point))
                     continue;
 
                 bool cut = tripwire.Cut();
@@ -277,7 +287,7 @@ namespace OsrDungeon
             for (int i = 0; i < count && !atHinge; i++)
             {
                 Trapdoor trapdoor = poleTouches[i].GetComponentInParent<Trapdoor>();
-                if (trapdoor == null || !trapdoor.Owns(poleTouches[i]))
+                if (!IsActive(trapdoor) || !trapdoor.Owns(poleTouches[i]))
                     continue;
 
                 struck = trapdoor;
@@ -320,15 +330,15 @@ namespace OsrDungeon
             // Same priority as PrototypePlayer: stepping over a wire comes before picking up the pole.
             foreach (Tripwire tripwire in tripwires)
             {
-                if (tripwire != null && tripwire.CanStepOver(body))
+                if (IsActive(tripwire) && tripwire.CanStepOver(body))
                     return $"{interactBinding}   Step over the wire";
             }
 
             if (!HoldsPole && CanPickUpPole())
                 return $"{interactBinding}   Pick up the pole";
 
-            if (trap == null)
-                return !HoldsLantern && aim.CanReach(lantern.position, pickupRange) ? $"{lanternBinding}   Pick up the lantern" : string.Empty;
+            if (!PlateActive)
+                return !HoldsLantern && aim.CanReach(lantern.position, profile.PickupRange) ? $"{lanternBinding}   Pick up the lantern" : string.Empty;
 
             if (trap.State == PressurePlateTrap.TrapState.Sprung && trap.IsWithinProbeRange(body.position))
                 return "The plate dropped a grate. Take the passage to the south.";
@@ -337,7 +347,7 @@ namespace OsrDungeon
                 && trap.IsWithinProbeRange(body.position) && aim.CanReach(trap.transform.position, PoleRange))
                 return $"Aim at the plate and use LMB / {probeBinding}";
 
-            if (!HoldsLantern && aim.CanReach(lantern.position, pickupRange))
+            if (!HoldsLantern && aim.CanReach(lantern.position, profile.PickupRange))
                 return $"{lanternBinding}   Pick up the lantern";
 
             return string.Empty;
@@ -357,12 +367,12 @@ namespace OsrDungeon
 
         private bool CanReach(Vector2 position)
         {
-            return (position - body.position).sqrMagnitude <= pickupRange * pickupRange;
+            return (position - body.position).sqrMagnitude <= profile.PickupRange * profile.PickupRange;
         }
 
         private bool CanPickUpPole()
         {
-            return aim.CanReach(loosePole.transform.position, pickupRange);
+            return aim.CanReach(loosePole.transform.position, profile.PickupRange);
         }
 
         private static string ReadBindings(InputAction action, string group = null)

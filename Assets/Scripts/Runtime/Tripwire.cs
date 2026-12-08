@@ -20,24 +20,14 @@ namespace OsrDungeon
         [Tooltip("Lane origins, one per hole, just outside the wall face. Each fires along its own +X axis (red arrow), " +
                  "so holes can sit in different walls and fire in different directions.")]
         [SerializeField] private Transform[] holes = new Transform[0];
-        [SerializeField, Min(0.01f)] private float laneRadius = 0.1f;
+        [SerializeField] private TripwireProfile profile;
         [SerializeField, Min(0.1f)] private float laneLength = 4f;
         [SerializeField] private SpriteRenderer intactWire;
         [SerializeField] private SpriteRenderer cutWire;
         [Tooltip("One per hole, hidden until fired; they stay where they stop.")]
         [SerializeField] private SpriteRenderer[] bolts = new SpriteRenderer[0];
         [SerializeField] private Transform lantern;
-        [Tooltip("Lantern distance from the wire at which it is fully visible and can be stepped over.")]
-        [SerializeField, Min(0.1f)] private float visibilityRadius = 0.75f;
-        [Tooltip("Extra distance beyond the visibility radius over which the wire fades in from transparent.")]
-        [SerializeField, Min(0f)] private float fadeDistance = 0.35f;
-        [Tooltip("Opacity of the wire when fully visible.")]
-        [SerializeField, Range(0f, 1f)] private float wireAlpha = 0.04f;
-        [SerializeField, Min(0f)] private float fireDelay = 0.3f;
-        [SerializeField, Min(0.1f)] private float stepOverDuration = 1.5f;
         [SerializeField] private AudioSource sound;
-        [SerializeField] private AudioClip click;
-        [SerializeField] private AudioClip whoosh;
 
         private readonly RaycastHit2D[] laneHits = new RaycastHit2D[16];
         private readonly List<LaneContact> contacts = new List<LaneContact>();
@@ -54,8 +44,14 @@ namespace OsrDungeon
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(TripwireProfile)}", this);
+                enabled = false;
+                return;
+            }
             wire = GetComponent<BoxCollider2D>();
-            rules = new TripwireRules(fireDelay);
+            rules = new TripwireRules(profile.FireDelay);
             boltFrom = new Vector3[bolts.Length];
             boltTo = new Vector3[bolts.Length];
             foreach (SpriteRenderer bolt in bolts)
@@ -96,7 +92,7 @@ namespace OsrDungeon
             if (!CanStepOver(body) || hold == null)
                 return false;
 
-            return hold.StepTo(StepOverDestination(body), stepOverDuration);
+            return hold.StepTo(StepOverDestination(body), profile.StepOverDuration);
         }
 
         public bool CanStepOver(Rigidbody2D body)
@@ -107,11 +103,14 @@ namespace OsrDungeon
 
         private void OnTriggerEnter2D(Collider2D other)
         {
+            if (!enabled)
+                return;
+
             Rigidbody2D otherBody = other.attachedRigidbody;
             BoltTarget target = otherBody != null ? otherBody.GetComponent<BoltTarget>() : other.GetComponent<BoltTarget>();
             // The wire catches the foot: the body stays in the line of fire until the bolts come.
             if (target != null && target.TripsWires && Spring())
-                target.TripOver(fireDelay + BoltFlightTime);
+                target.TripOver(profile.FireDelay + BoltFlightTime);
         }
 
         private bool Spring()
@@ -123,7 +122,7 @@ namespace OsrDungeon
                 intactWire.enabled = false;
             if (cutWire != null)
                 cutWire.enabled = true;
-            Play(click);
+            Play(profile.Click);
             return true;
         }
 
@@ -152,7 +151,7 @@ namespace OsrDungeon
             }
 
             firedAt = Time.timeAsDouble;
-            Play(whoosh);
+            Play(profile.Whoosh);
         }
 
         /// <summary>Distance the bolt flies along its lane, and the target it hits there if any.</summary>
@@ -161,7 +160,7 @@ namespace OsrDungeon
             contacts.Clear();
             contactTargets.Clear();
             var filter = new ContactFilter2D { useTriggers = false };
-            int count = Physics2D.CircleCast(origin, laneRadius, direction, filter, laneHits, laneLength);
+            int count = Physics2D.CircleCast(origin, profile.LaneRadius, direction, filter, laneHits, laneLength);
             for (int i = 0; i < count; i++)
             {
                 Collider2D collider = laneHits[i].collider;
@@ -202,16 +201,16 @@ namespace OsrDungeon
             float distance = lantern != null && lantern.gameObject.activeInHierarchy
                 ? Vector2.Distance(wire.ClosestPoint(lantern.position), lantern.position)
                 : float.PositiveInfinity;
-            IsVisible = distance <= visibilityRadius;
+            IsVisible = distance <= profile.VisibilityRadius;
             if (intactWire == null)
                 return;
 
-            // Fades in from 0 at visibilityRadius + fadeDistance to wireAlpha at visibilityRadius.
-            float reveal = fadeDistance > 0f
-                ? Mathf.Clamp01((visibilityRadius + fadeDistance - distance) / fadeDistance)
+            // Fades in from 0 at visibility radius + fade distance to the wire alpha at the visibility radius.
+            float reveal = profile.FadeDistance > 0f
+                ? Mathf.Clamp01((profile.VisibilityRadius + profile.FadeDistance - distance) / profile.FadeDistance)
                 : (IsVisible ? 1f : 0f);
             Color color = intactWire.color;
-            color.a = wireAlpha * reveal;
+            color.a = profile.WireAlpha * reveal;
             intactWire.color = color;
             intactWire.enabled = reveal > 0f && rules.State == WireState.Armed;
         }

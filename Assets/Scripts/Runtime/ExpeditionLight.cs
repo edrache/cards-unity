@@ -9,7 +9,7 @@ namespace OsrDungeon
         [SerializeField] private Light2D playerLight;
         [SerializeField] private RectTransform remainingBar;
         [SerializeField] private Text remainingLabel;
-        [SerializeField, Min(1f)] private float burnDuration = 60f;
+        [SerializeField] private LanternProfile profile;
         [Tooltip("Trapdoors whose draft makes the flame flicker near them.")]
         [SerializeField] private Trapdoor[] drafts = new Trapdoor[0];
 
@@ -18,17 +18,26 @@ namespace OsrDungeon
         private float fullIntensity;
         private int displayedSeconds = -1;
 
+        private void Awake()
+        {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(LanternProfile)}", this);
+                enabled = false;
+            }
+        }
+
         private void Start()
         {
             fullRadius = playerLight.pointLightOuterRadius;
             fullIntensity = playerLight.intensity;
             startedAt = Time.timeAsDouble;
-            ShowRemaining(burnDuration);
+            ShowRemaining(profile.BurnDuration);
         }
 
         private void Update()
         {
-            ShowRemaining(Mathf.Max(0f, burnDuration - (float)(Time.timeAsDouble - startedAt)));
+            ShowRemaining(Mathf.Max(0f, profile.BurnDuration - (float)(Time.timeAsDouble - startedAt)));
         }
 
         /// <summary>Intensity multiplier from the strongest draft at the lantern's own position.</summary>
@@ -41,7 +50,7 @@ namespace OsrDungeon
             double strength = 0;
             foreach (Trapdoor trapdoor in drafts)
             {
-                if (trapdoor != null)
+                if (trapdoor != null && trapdoor.isActiveAndEnabled)
                     strength = System.Math.Max(strength, Draft.Strength(Vector2.Distance(flame, trapdoor.Centre), trapdoor.DraftRadius));
             }
 
@@ -50,7 +59,7 @@ namespace OsrDungeon
 
         private void ShowRemaining(float seconds)
         {
-            float remaining = seconds / burnDuration;
+            float remaining = seconds / profile.BurnDuration;
             remainingBar.anchorMax = new Vector2(remaining, 1f);
 
             playerLight.enabled = seconds > 0f;

@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09e68e794020d4937bf9b75efc1f0b8c, type: 3}
+  m_Name: Delver_Default
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DelverProfile
+  moveSpeed: 3.2
+  pickupRange: 0.85
+  poleRange: 2.5
+  stepLength: 0.36
+  fullSwaySpeed: 3.2
+  swayResponse: 7
+  shoulderRoll: 3
+  sideShift: 0.01
+  stepBob: 0.015
+  lean: 0.015
+  turnLag: 0.09
+  maxTurnLag: 15
+  headFrequency: 6.5
+  headDamping: 0.5
+  headInertia: 0.003
+  maxHeadOffset: 0.03
+  headCounterRoll: 0.6
+  handSwing: 0.025
+  breathing: 0.01
+  breathsPerSecond: 0.28
+  knockdownDuration: 5
+  downTint: {r: 0.4117647, g: 0.4117647, b: 0.47058824, a: 1}
+  hitFlash: {r: 0.92156863, g: 0.3137255, b: 0.27450982, a: 1}
+  fadeDuration: 0.6
+  barHoldDuration: 0.9
+  tapDuration: 0.2
+  searchRadius: 2
+  pointerRange: 1.45
+  pointerSensitivity: 1
+  foot: 0
+  strideLength: 0.36
+  sideOffset: 0.06
+  angleJitter: 8
+  positionJitter: 0.025

@@ -28,11 +28,7 @@ namespace OsrDungeon
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private PrototypeHud hud;
         [SerializeField] private PointerReticle reticle;
-        [Tooltip("How long the press must be held after closing a door to bar it.")]
-        [SerializeField, Min(0.1f)] private float barHoldDuration = 0.9f;
-        [Tooltip("A press on a closed door released sooner than this opens it; held longer, it secures the door.")]
-        [SerializeField, Min(0.05f)] private float tapDuration = 0.2f;
-        [SerializeField, Min(0.5f)] private float searchRadius = 2f;
+        [SerializeField] private DelverProfile profile;
 
         private readonly Collider2D[] nearby = new Collider2D[16];
         private Rigidbody2D body;
@@ -58,6 +54,12 @@ namespace OsrDungeon
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(DelverProfile)}", this);
+                enabled = false;
+                return;
+            }
             body = GetComponent<Rigidbody2D>();
             aim = GetComponent<DelverAim>();
             keys = GetComponent<KeyRing>();
@@ -169,7 +171,7 @@ namespace OsrDungeon
         private Door FindNearestDoor()
         {
             Vector2 position = body.position;
-            int count = Physics2D.OverlapCircle(position, searchRadius, new ContactFilter2D { useTriggers = true }, nearby);
+            int count = Physics2D.OverlapCircle(position, profile.SearchRadius, new ContactFilter2D { useTriggers = true }, nearby);
             Door best = null;
             float bestDistance = float.MaxValue;
             for (int i = 0; i < count; i++)
@@ -275,7 +277,7 @@ namespace OsrDungeon
 
         private float UpdateSecuring(bool held, double now)
         {
-            bool tapping = !securingFromOpen && now - timedStartedAt < tapDuration;
+            bool tapping = !securingFromOpen && now - timedStartedAt < profile.TapDuration;
             if (!held)
             {
                 action = Action.None;
@@ -290,7 +292,7 @@ namespace OsrDungeon
                 return -1f;
 
             bool locking = CanLock(active);
-            float duration = locking ? active.KeyTurnDuration : barHoldDuration;
+            float duration = locking ? active.KeyTurnDuration : profile.BarHoldDuration;
             float progress = Progress(timedStartedAt, timedStartedAt + duration, now);
             if (progress < 1f)
                 return progress;
@@ -378,7 +380,7 @@ namespace OsrDungeon
                     message = status;
                     break;
                 case Action.Securing:
-                    if (!securingFromOpen && now - timedStartedAt < tapDuration)
+                    if (!securingFromOpen && now - timedStartedAt < profile.TapDuration)
                         message = Describe(active, binding, out actionable);
                     else
                         message = CanLock(active) ? "Turning the key...\nKeep holding to lock"

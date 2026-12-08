@@ -11,23 +11,25 @@ namespace OsrDungeon
         [SerializeField] private PrototypeHud hud;
         [Tooltip("Where the delver comes out, beside the trapdoor above.")]
         [SerializeField] private Transform exitPoint;
-        [SerializeField, Min(1)] private int handholds = 5;
-        [SerializeField, Min(0f)] private float earliest = 1.6f;
-        [SerializeField, Min(0f)] private float latest = 2.3f;
-        [SerializeField, Min(0.1f)] private float cue = 3.0f;
-        [SerializeField, Min(0.1f)] private float range = 1.0f;
+        [SerializeField] private RubbleClimbProfile profile;
 
         private LockAttempt attempt;
         private bool shown;
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(RubbleClimbProfile)}", this);
+                enabled = false;
+                return;
+            }
             attempt = NewAttempt();
         }
 
         public bool IsInRange(Vector2 position)
         {
-            return ((Vector2)transform.position - position).sqrMagnitude <= range * range;
+            return ((Vector2)transform.position - position).sqrMagnitude <= profile.Range * profile.Range;
         }
 
         /// <summary>
@@ -85,9 +87,9 @@ namespace OsrDungeon
 
         private LockAttempt NewAttempt()
         {
-            var windows = new LockWindow[handholds];
-            for (int i = 0; i < handholds; i++)
-                windows[i] = new LockWindow(earliest, latest, cue);
+            var windows = new LockWindow[profile.Handholds];
+            for (int i = 0; i < profile.Handholds; i++)
+                windows[i] = new LockWindow(profile.Earliest, profile.Latest, profile.Cue);
 
             return new LockAttempt(windows);
         }

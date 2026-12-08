@@ -1,0 +1,130 @@
+using UnityEngine;
+
+namespace OsrDungeon
+{
+    /// <summary>
+    /// Shared tuning for the delver: movement, hands, gait, knockdown, fall, doors, pointer and tracks.
+    /// Read by <see cref="PrototypePlayer"/>, <see cref="DelverHands"/>, <see cref="DelverGait"/>,
+    /// <see cref="DelverHold"/>, <see cref="DelverFall"/>, <see cref="DoorOperator"/>, <see cref="DelverAim"/>
+    /// and <see cref="TrackMaker"/>.
+    /// </summary>
+    [CreateAssetMenu(menuName = "OSR/Profiles/Delver", fileName = "Delver_")]
+    public sealed class DelverProfile : ScriptableObject
+    {
+        [Header("Movement")]
+        [SerializeField, Min(0.1f)] private float moveSpeed = 3.2f;
+
+        [Header("Hands & Pole")]
+        [SerializeField, Min(0.1f)] private float pickupRange = 0.85f;
+        [Tooltip("Pole reach used when no pressure plate trap is assigned.")]
+        [SerializeField, Min(0.1f)] private float poleRange = 2.5f;
+
+        [Header("Gait: Stride")]
+        [Tooltip("Distance covered by one step (world units).")]
+        [SerializeField, Min(0.05f)] private float stepLength = 0.36f;
+        [Tooltip("Speed at which the sway reaches full strength.")]
+        [SerializeField, Min(0.1f)] private float fullSwaySpeed = 3.2f;
+        [Tooltip("How quickly the sway fades in and out when starting and stopping (per second).")]
+        [SerializeField, Min(0.1f)] private float swayResponse = 7f;
+
+        [Header("Gait: Torso")]
+        [SerializeField, Range(0f, 20f)] private float shoulderRoll = 3f;
+        [SerializeField, Range(0f, 0.1f)] private float sideShift = 0.01f;
+        [SerializeField, Range(0f, 0.1f)] private float stepBob = 0.015f;
+        [Tooltip("Lean into the direction of travel (world units at full speed).")]
+        [SerializeField, Range(0f, 0.1f)] private float lean = 0.015f;
+        [Tooltip("Seconds the shoulders need to catch up with a turn of the gaze.")]
+        [SerializeField, Range(0.01f, 0.5f)] private float turnLag = 0.09f;
+        [SerializeField, Range(0f, 60f)] private float maxTurnLag = 15f;
+
+        [Header("Gait: Head")]
+        [Tooltip("Wobble frequency of the head on its neck (Hz).")]
+        [SerializeField, Range(1f, 15f)] private float headFrequency = 6.5f;
+        [Tooltip("1 settles without overshoot; lower values wobble longer.")]
+        [SerializeField, Range(0.05f, 1f)] private float headDamping = 0.5f;
+        [Tooltip("How far the head is thrown back by acceleration (world units per unit/s²).")]
+        [SerializeField, Range(0f, 0.02f)] private float headInertia = 0.003f;
+        [SerializeField, Range(0f, 0.1f)] private float maxHeadOffset = 0.03f;
+        [Tooltip("Share of the shoulder roll the head turns back against, to keep looking ahead.")]
+        [SerializeField, Range(0f, 1f)] private float headCounterRoll = 0.6f;
+
+        [Header("Gait: Hands")]
+        [SerializeField, Range(0f, 0.15f)] private float handSwing = 0.025f;
+
+        [Header("Gait: Idle")]
+        [SerializeField, Range(0f, 0.05f)] private float breathing = 0.01f;
+        [SerializeField, Range(0.05f, 1f)] private float breathsPerSecond = 0.28f;
+
+        [Header("Knockdown")]
+        [SerializeField, Min(0.1f)] private float knockdownDuration = 5f;
+        [SerializeField] private Color downTint = new Color32(105, 105, 120, 255);
+        [SerializeField] private Color hitFlash = new Color32(235, 80, 70, 255);
+
+        [Header("Fall")]
+        [SerializeField, Min(0.05f)] private float fadeDuration = 0.6f;
+
+        [Header("Doors")]
+        [Tooltip("How long the press must be held after closing a door to bar it.")]
+        [SerializeField, Min(0.1f)] private float barHoldDuration = 0.9f;
+        [Tooltip("A press on a closed door released sooner than this opens it; held longer, it secures the door.")]
+        [SerializeField, Min(0.05f)] private float tapDuration = 0.2f;
+        [SerializeField, Min(0.5f)] private float searchRadius = 2f;
+
+        [Header("Pointer")]
+        [Tooltip("How far the pointer may move from the delver with empty hands (world units).")]
+        [SerializeField, Min(0.1f)] private float pointerRange = 1.45f;
+        [Tooltip("Pointer movement per pixel of mouse movement, relative to the screen.")]
+        [SerializeField, Min(0.05f)] private float pointerSensitivity = 1f;
+
+        [Header("Tracks")]
+        [SerializeField] private FootKind foot = FootKind.Boot;
+        [Tooltip("Distance between two prints (world units); matches the delver's gait step.")]
+        [SerializeField, Min(0.05f)] private float strideLength = 0.36f;
+        [Tooltip("How far left and right prints sit from the line of travel (world units).")]
+        [SerializeField, Range(0f, 0.2f)] private float sideOffset = 0.06f;
+        [Tooltip("Largest random turn of a print away from the facing (degrees), so a trail looks natural.")]
+        [SerializeField, Range(0f, 30f)] private float angleJitter = 8f;
+        [Tooltip("Largest random shift of a print from its ideal spot (world units).")]
+        [SerializeField, Range(0f, 0.1f)] private float positionJitter = 0.025f;
+
+        public float MoveSpeed => moveSpeed;
+        public float PickupRange => pickupRange;
+        public float PoleRange => poleRange;
+
+        public float StepLength => stepLength;
+        public float FullSwaySpeed => fullSwaySpeed;
+        public float SwayResponse => swayResponse;
+        public float ShoulderRoll => shoulderRoll;
+        public float SideShift => sideShift;
+        public float StepBob => stepBob;
+        public float Lean => lean;
+        public float TurnLag => turnLag;
+        public float MaxTurnLag => maxTurnLag;
+        public float HeadFrequency => headFrequency;
+        public float HeadDamping => headDamping;
+        public float HeadInertia => headInertia;
+        public float MaxHeadOffset => maxHeadOffset;
+        public float HeadCounterRoll => headCounterRoll;
+        public float HandSwing => handSwing;
+        public float Breathing => breathing;
+        public float BreathsPerSecond => breathsPerSecond;
+
+        public float KnockdownDuration => knockdownDuration;
+        public Color DownTint => downTint;
+        public Color HitFlash => hitFlash;
+        public float FadeDuration => fadeDuration;
+
+        public float BarHoldDuration => barHoldDuration;
+        public float TapDuration => tapDuration;
+        public float SearchRadius => searchRadius;
+
+        public float PointerRange => pointerRange;
+        public float PointerSensitivity => pointerSensitivity;
+
+        public FootKind Foot => foot;
+        public float StrideLength => strideLength;
+        public float SideOffset => sideOffset;
+        public float AngleJitter => angleJitter;
+        public float PositionJitter => positionJitter;
+    }
+}

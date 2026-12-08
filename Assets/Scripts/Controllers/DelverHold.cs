@@ -14,11 +14,9 @@ namespace OsrDungeon
 
         [SerializeField] private BoltTarget target;
         [SerializeField] private DelverHands hands;
-        [SerializeField, Min(0.1f)] private float knockdownDuration = 5f;
+        [SerializeField] private DelverProfile profile;
         [Tooltip("Delver sprites tinted while knocked down.")]
         [SerializeField] private SpriteRenderer[] tinted = new SpriteRenderer[0];
-        [SerializeField] private Color downTint = new Color32(105, 105, 120, 255);
-        [SerializeField] private Color hitFlash = new Color32(235, 80, 70, 255);
 
         private Rigidbody2D body;
         private Color[] restColors;
@@ -40,6 +38,12 @@ namespace OsrDungeon
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(DelverProfile)}", this);
+                enabled = false;
+                return;
+            }
             body = GetComponent<Rigidbody2D>();
             restColors = new Color[tinted.Length];
             for (int i = 0; i < tinted.Length; i++)
@@ -70,7 +74,7 @@ namespace OsrDungeon
             if (mode != Mode.Free && mode != Mode.Stumbling)
                 return false;
 
-            Begin(Mode.Down, knockdownDuration);
+            Begin(Mode.Down, profile.KnockdownDuration);
             return true;
         }
 
@@ -143,7 +147,7 @@ namespace OsrDungeon
             for (int i = 0; i < tinted.Length; i++)
             {
                 if (tinted[i] != null)
-                    tinted[i].color = !down ? restColors[i] : restColors[i] * (flash ? hitFlash : downTint);
+                    tinted[i].color = !down ? restColors[i] : restColors[i] * (flash ? profile.HitFlash : profile.DownTint);
             }
         }
     }

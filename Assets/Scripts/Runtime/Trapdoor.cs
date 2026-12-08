@@ -14,12 +14,10 @@ namespace OsrDungeon
         [SerializeField] private Collider2D lid;
         [SerializeField] private Collider2D hinge;
         [SerializeField] private SpriteRenderer lidRenderer;
-        [SerializeField] private Sprite closedSprite;
-        [SerializeField] private Sprite openSprite;
         [Tooltip("Where the pole rests when it jams the hinge.")]
         [SerializeField] private Transform poleSocket;
         [SerializeField] private Transform pitLanding;
-        [SerializeField, Min(0.1f)] private float draftRadius = 2.5f;
+        [SerializeField] private TrapdoorProfile profile;
 
         private readonly TrapdoorLid rules = new TrapdoorLid();
         private DelverFall occupant;
@@ -34,11 +32,17 @@ namespace OsrDungeon
         public Collider2D Lid => lid;
         public Transform PoleSocket => poleSocket;
         public Transform PitLanding => pitLanding;
-        public float DraftRadius => draftRadius;
+        public float DraftRadius => profile.DraftRadius;
         public Vector2 Centre => lid.bounds.center;
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(TrapdoorProfile)}", this);
+                enabled = false;
+                return;
+            }
             if (lid == null)
                 lid = GetComponent<Collider2D>();
 
@@ -72,6 +76,9 @@ namespace OsrDungeon
 
         private void OnTriggerEnter2D(Collider2D other)
         {
+            if (!enabled)
+                return;
+
             Rigidbody2D otherBody = other.attachedRigidbody;
             if (otherBody != null && otherBody.TryGetComponent(out DelverFall fall))
             {
@@ -82,6 +89,9 @@ namespace OsrDungeon
 
         private void OnTriggerExit2D(Collider2D other)
         {
+            if (!enabled)
+                return;
+
             // The body may carry several colliders: it has left only when none of them touches the lid.
             if (occupantBody != null && other.attachedRigidbody == occupantBody && !occupantBody.IsTouching(lid))
             {
@@ -131,7 +141,7 @@ namespace OsrDungeon
 
             shownState = rules.State;
             if (lidRenderer != null)
-                lidRenderer.sprite = rules.IsOpenHole ? openSprite : closedSprite;
+                lidRenderer.sprite = rules.IsOpenHole ? profile.OpenSprite : profile.ClosedSprite;
         }
     }
 }

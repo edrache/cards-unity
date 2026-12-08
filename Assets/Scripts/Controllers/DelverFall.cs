@@ -12,7 +12,7 @@ namespace OsrDungeon
     {
         [Tooltip("Full-screen black graphic, transparent when idle. Without one the move is instant.")]
         [SerializeField] private Graphic fade;
-        [SerializeField, Min(0.05f)] private float fadeDuration = 0.6f;
+        [SerializeField] private DelverProfile profile;
 
         private Rigidbody2D body;
         private Transform target;
@@ -25,6 +25,12 @@ namespace OsrDungeon
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(DelverProfile)}", this);
+                enabled = false;
+                return;
+            }
             body = GetComponent<Rigidbody2D>();
             SetFade(0f);
         }
@@ -57,7 +63,7 @@ namespace OsrDungeon
                 return;
 
             float elapsed = (float)(Time.timeAsDouble - startedAt);
-            if (!moved && (fade == null || elapsed >= fadeDuration))
+            if (!moved && (fade == null || elapsed >= profile.FadeDuration))
             {
                 body.position = target.position;
                 transform.position = target.position;
@@ -65,14 +71,14 @@ namespace OsrDungeon
                 moved = true;
             }
 
-            if (fade == null || elapsed >= fadeDuration * 2f)
+            if (fade == null || elapsed >= profile.FadeDuration * 2f)
             {
                 SetFade(0f);
                 IsBusy = false;
                 return;
             }
 
-            SetFade(elapsed < fadeDuration ? elapsed / fadeDuration : 2f - elapsed / fadeDuration);
+            SetFade(elapsed < profile.FadeDuration ? elapsed / profile.FadeDuration : 2f - elapsed / profile.FadeDuration);
         }
 
         private void SetFade(float alpha)

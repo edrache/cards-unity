@@ -9,7 +9,7 @@ namespace OsrDungeon
     {
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private PointerReticle reticle;
-        [SerializeField, Min(0.1f)] private float moveSpeed = 3.2f;
+        [SerializeField] private DelverProfile profile;
         [Tooltip("Rubble slopes out of trapdoor pits.")]
         [SerializeField] private RubbleClimb[] climbs = new RubbleClimb[0];
         [Tooltip("Tripwires the delver can step over with Interact.")]
@@ -27,6 +27,12 @@ namespace OsrDungeon
 
         private void Awake()
         {
+            if (profile == null)
+            {
+                Debug.LogError($"{name}: missing {nameof(DelverProfile)}", this);
+                enabled = false;
+                return;
+            }
             body = GetComponent<Rigidbody2D>();
             hands = GetComponent<DelverHands>();
             aim = GetComponent<DelverAim>();
@@ -45,6 +51,10 @@ namespace OsrDungeon
 
         private void OnDisable()
         {
+            // Awake stopped early for a missing profile: nothing was set up to undo.
+            if (profile == null)
+                return;
+
             move.Disable();
             interact.Disable();
             movement = Vector2.zero;
@@ -52,8 +62,9 @@ namespace OsrDungeon
 
         private void OnDestroy()
         {
-            move.Dispose();
-            interact.Dispose();
+            // Null when Awake stopped early for a missing profile.
+            move?.Dispose();
+            interact?.Dispose();
         }
 
         private void Update()
@@ -82,7 +93,7 @@ namespace OsrDungeon
             // At the bottom of a pit the only thing to do with the hands is climb.
             bool climbing = false;
             foreach (RubbleClimb climb in climbs)
-                climbing |= climb != null && climb.Handle(pressed, body.position, fall);
+                climbing |= climb != null && climb.isActiveAndEnabled && climb.Handle(pressed, body.position, fall);
 
             if (climbing)
             {
@@ -118,7 +129,7 @@ namespace OsrDungeon
 
             foreach (Tripwire tripwire in tripwires)
             {
-                if (tripwire != null && (!pointerInput || tripwire.IsStruckAt(aim.PointerWorld)) && tripwire.TryStepOver(body, hold))
+                if (tripwire != null && tripwire.isActiveAndEnabled && (!pointerInput || tripwire.IsStruckAt(aim.PointerWorld)) && tripwire.TryStepOver(body, hold))
                     return true;
             }
 
@@ -128,7 +139,7 @@ namespace OsrDungeon
         private void FixedUpdate()
         {
             // Busy states may begin between Update and FixedUpdate; never let last frame's input move a held delver.
-            body.linearVelocity = IsHeld ? Vector2.zero : movement * moveSpeed;
+            body.linearVelocity = IsHeld ? Vector2.zero : movement * profile.MoveSpeed;
         }
     }
 }
