@@ -2,6 +2,15 @@ using UnityEngine;
 
 namespace OsrDungeon
 {
+    /// <summary>What a pole strike met: decides the tap sound and the impact ring colour.</summary>
+    public enum PoleTone
+    {
+        Floor,
+        Wall,
+        Hollow,
+        Jammed
+    }
+
     [DefaultExecutionOrder(50)]
     public sealed class PoleContactFeedback : MonoBehaviour
     {
@@ -16,9 +25,12 @@ namespace OsrDungeon
         [SerializeField] private AudioSource sound;
         [SerializeField] private AudioClip floorTap;
         [SerializeField] private AudioClip wallTap;
+        [Tooltip("A floor with a void beneath it. Falls back to the floor tap when empty.")]
+        [SerializeField] private AudioClip hollowTap;
         [SerializeField] private Color floorColor = new Color32(238, 222, 186, 150);
         [SerializeField] private Color wallColor = new Color32(245, 175, 101, 175);
         [SerializeField] private Color trapColor = new Color32(146, 221, 175, 220);
+        [SerializeField] private Color hollowColor = new Color32(150, 170, 230, 200);
 
         private Vector3 restPosition;
         private Quaternion restRotation;
@@ -47,13 +59,29 @@ namespace OsrDungeon
             previewRing.enabled = false;
         }
 
-        public void Strike(DelverAim.PoleContact hit, bool wedgedPlate)
+        public void Strike(DelverAim.PoleContact hit, PoleTone tone)
         {
             impactPoint = hit.Point;
             impactRing.transform.position = hit.Point + hit.Normal * 0.012f;
-            pulseColor = wedgedPlate ? trapColor : hit.HitSolid ? wallColor : floorColor;
+            switch (tone)
+            {
+                case PoleTone.Wall:
+                    pulseColor = wallColor;
+                    sound.PlayOneShot(wallTap);
+                    break;
+
+                case PoleTone.Hollow:
+                    pulseColor = hollowColor;
+                    sound.PlayOneShot(hollowTap != null ? hollowTap : floorTap);
+                    break;
+
+                default:
+                    pulseColor = tone == PoleTone.Jammed ? trapColor : floorColor;
+                    sound.PlayOneShot(floorTap);
+                    break;
+            }
+
             elapsed = 0f;
-            sound.PlayOneShot(hit.HitSolid ? wallTap : floorTap);
         }
 
         private void LateUpdate()

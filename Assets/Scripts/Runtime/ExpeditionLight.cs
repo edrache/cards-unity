@@ -10,6 +10,8 @@ namespace OsrDungeon
         [SerializeField] private RectTransform remainingBar;
         [SerializeField] private Text remainingLabel;
         [SerializeField, Min(1f)] private float burnDuration = 60f;
+        [Tooltip("Trapdoors whose draft makes the flame flicker near them.")]
+        [SerializeField] private Trapdoor[] drafts = new Trapdoor[0];
 
         private double startedAt;
         private float fullRadius;
@@ -29,6 +31,23 @@ namespace OsrDungeon
             ShowRemaining(Mathf.Max(0f, burnDuration - (float)(Time.timeAsDouble - startedAt)));
         }
 
+        /// <summary>Intensity multiplier from the strongest draft at the lantern's own position.</summary>
+        private float DraftFlicker()
+        {
+            if (drafts == null || drafts.Length == 0)
+                return 1f;
+
+            Vector2 flame = playerLight.transform.position;
+            double strength = 0;
+            foreach (Trapdoor trapdoor in drafts)
+            {
+                if (trapdoor != null)
+                    strength = System.Math.Max(strength, Draft.Strength(Vector2.Distance(flame, trapdoor.Centre), trapdoor.DraftRadius));
+            }
+
+            return (float)Draft.Flicker(strength, Time.timeAsDouble);
+        }
+
         private void ShowRemaining(float seconds)
         {
             float remaining = seconds / burnDuration;
@@ -36,7 +55,7 @@ namespace OsrDungeon
 
             playerLight.enabled = seconds > 0f;
             playerLight.pointLightOuterRadius = Mathf.Lerp(fullRadius * 0.45f, fullRadius, remaining);
-            playerLight.intensity = fullIntensity * Mathf.Clamp01(remaining * 5f);
+            playerLight.intensity = fullIntensity * Mathf.Clamp01(remaining * 5f) * DraftFlicker();
 
             int wholeSeconds = Mathf.CeilToInt(seconds);
             if (wholeSeconds != displayedSeconds)

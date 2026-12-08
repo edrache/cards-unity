@@ -10,11 +10,14 @@ namespace OsrDungeon
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private PointerReticle reticle;
         [SerializeField, Min(0.1f)] private float moveSpeed = 3.2f;
+        [Tooltip("Rubble slopes out of trapdoor pits.")]
+        [SerializeField] private RubbleClimb[] climbs = new RubbleClimb[0];
 
         private Rigidbody2D body;
         private DelverHands hands;
         private DelverAim aim;
         private DoorOperator doors;
+        private DelverFall fall;
         private InputAction move;
         private InputAction interact;
         private Vector2 movement;
@@ -25,6 +28,7 @@ namespace OsrDungeon
             hands = GetComponent<DelverHands>();
             aim = GetComponent<DelverAim>();
             doors = GetComponent<DoorOperator>();
+            TryGetComponent(out fall);
             move = actions.FindAction("Player/Move", throwIfNotFound: true).Clone();
             interact = actions.FindAction("Player/Interact", throwIfNotFound: true).Clone();
         }
@@ -50,6 +54,14 @@ namespace OsrDungeon
 
         private void Update()
         {
+            if (fall != null && fall.IsBusy)
+            {
+                movement = Vector2.zero;
+                hands.PreviewPole(false);
+                reticle.SetHidden(true);
+                return;
+            }
+
             movement = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
 
             bool pressed = interact.WasPressedThisFrame();
@@ -62,6 +74,17 @@ namespace OsrDungeon
             if (ignoreMouse)
                 pressed = false;
             bool held = interact.IsPressed() && !ignoreMouse;
+
+            // At the bottom of a pit the only thing to do with the hands is climb.
+            bool climbing = false;
+            foreach (RubbleClimb climb in climbs)
+                climbing |= climb != null && climb.Handle(pressed, body.position, fall);
+
+            if (climbing)
+            {
+                hands.PreviewPole(false);
+                return;
+            }
 
             bool requireAim = aim.HasPointer && !(interact.activeControl?.device is Gamepad);
             bool aimedAtDoor = doors.UpdateFocus(requireAim);

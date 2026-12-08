@@ -16,13 +16,18 @@ namespace OsrDungeon
         [SerializeField] private PressurePlateTrap trap;
         [SerializeField] private ExpeditionHud hud;
         [SerializeField] private PoleContactFeedback poleFeedback;
+        [Tooltip("Trapdoors that swallow a lantern set down on their lid when they open.")]
+        [SerializeField] private Trapdoor[] trapdoors = new Trapdoor[0];
         [SerializeField] private PointerReticle reticle;
         [SerializeField, Min(0.1f)] private float pickupRange = 0.85f;
         [SerializeField, Min(0.1f)] private float oneHandedPoleRange = 1.45f;
         [Tooltip("Two-handed reach used when no pressure plate trap is assigned.")]
         [SerializeField, Min(0.1f)] private float twoHandedPoleRange = 2.5f;
 
+        private readonly Collider2D[] poleTouches = new Collider2D[8];
         private DelverAim aim;
+        private DelverFall fall;
+        private Trapdoor jammedIn;
         private SpriteRenderer poleOnFloor;
         private InputAction lanternAction;
         private InputAction probeAction;
@@ -46,6 +51,7 @@ namespace OsrDungeon
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
+            TryGetComponent(out fall);
             aim = GetComponent<DelverAim>();
             poleOnFloor = loosePole.GetComponent<SpriteRenderer>();
             lanternGrip = lantern.localPosition;
@@ -64,12 +70,22 @@ namespace OsrDungeon
         {
             lanternAction.Enable();
             probeAction.Enable();
+            foreach (Trapdoor trapdoor in trapdoors)
+            {
+                if (trapdoor != null)
+                    trapdoor.Opened += DropLanternIntoPit;
+            }
         }
 
         private void OnDisable()
         {
             lanternAction.Disable();
             probeAction.Disable();
+            foreach (Trapdoor trapdoor in trapdoors)
+            {
+                if (trapdoor != null)
+                    trapdoor.Opened -= DropLanternIntoPit;
+            }
             if (poleFeedback != null)
                 poleFeedback.HidePreview();
         }
@@ -82,6 +98,10 @@ namespace OsrDungeon
 
         private void Update()
         {
+            // Mid-fall or mid-climb the hands are busy holding on.
+            if (fall != null && fall.IsBusy)
+                return;
+
             if (lanternAction.WasPressedThisFrame())
                 ToggleLantern();
 
@@ -138,6 +158,14 @@ namespace OsrDungeon
             loosePole.SetActive(false);
             carriedPole.SetActive(true);
             ShowFeedback("Pole equipped in right hand.");
+            if (jammedIn != null)
+            {
+                // Pulling the pole out of the hinge re-arms the lid, even under the delver's feet.
+                jammedIn.Unjam();
+                jammedIn = null;
+                ShowFeedback("The lid swings free again.");
+            }
+
             return true;
         }
 
@@ -184,21 +212,76 @@ namespace OsrDungeon
                 return;
 
             DelverAim.PoleContact hit = aim.GetPoleContact(requestedPoint, PoleRange);
+            if (!hit.HitSolid && TryStrikeTrapdoor(hit))
+                return;
+
             if (trap == null)
             {
                 aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
-                poleFeedback.Strike(hit, false);
+                poleFeedback.Strike(hit, hit.HitSolid ? PoleTone.Wall : PoleTone.Floor);
                 return;
             }
 
             bool wedged = !hit.HitSolid && trap.Target.OverlapPoint(hit.Point) && trap.Wedge();
             aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
-            poleFeedback.Strike(hit, wedged);
+            poleFeedback.Strike(hit, wedged ? PoleTone.Jammed : hit.HitSolid ? PoleTone.Wall : PoleTone.Floor);
             if (wedged)
                 ShowFeedback("The pole wedged the plate. The passage is clear.");
             else if (HoldsLantern && !hit.HitSolid && trap.State == PressurePlateTrap.TrapState.Armed
                 && trap.Target.OverlapPoint(requestedPoint) && !trap.Target.OverlapPoint(hit.Point))
                 ShowFeedback("Too far for one hand. Set down the lantern or move closer.");
+        }
+
+        /// <summary>A lantern set down on a lid falls with it and keeps burning at the bottom.</summary>
+        private void DropLanternIntoPit(Trapdoor trapdoor)
+        {
+            if (!HoldsLantern && trapdoor.PitLanding != null && trapdoor.Lid.OverlapPoint(lantern.position))
+                lantern.position = trapdoor.PitLanding.position;
+        }
+
+        /// <summary>Resolves a strike on a trapdoor: the hinge gap jams it, the lid sounds hollow or swings open.</summary>
+        private bool TryStrikeTrapdoor(DelverAim.PoleContact hit)
+        {
+            int count = Physics2D.OverlapPoint(hit.Point, new ContactFilter2D { useTriggers = true }, poleTouches);
+            Trapdoor struck = null;
+            bool atHinge = false;
+            for (int i = 0; i < count && !atHinge; i++)
+            {
+                Trapdoor trapdoor = poleTouches[i].GetComponentInParent<Trapdoor>();
+                if (trapdoor == null || !trapdoor.Owns(poleTouches[i]))
+                    continue;
+
+                struck = trapdoor;
+                atHinge = trapdoor.IsHinge(poleTouches[i]);
+            }
+
+            if (struck == null)
+                return false;
+
+            aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
+            if (atHinge && struck.StrikeHinge() == LidResponse.Jammed)
+            {
+                poleFeedback.Strike(hit, PoleTone.Jammed);
+                JamPole(struck);
+                return true;
+            }
+
+            LidResponse response = atHinge ? LidResponse.None : struck.Strike(!HoldsLantern);
+            bool hollow = response == LidResponse.Hollow || response == LidResponse.SwungOpen;
+            poleFeedback.Strike(hit, hollow ? PoleTone.Hollow : PoleTone.Floor);
+            return true;
+        }
+
+        /// <summary>The pole stays wedged in the hinge; it is picked up again like a pole lying on the floor.</summary>
+        private void JamPole(Trapdoor trapdoor)
+        {
+            HoldsPole = false;
+            carriedPole.SetActive(false);
+            Transform socket = trapdoor.PoleSocket != null ? trapdoor.PoleSocket : trapdoor.transform;
+            loosePole.transform.SetPositionAndRotation(socket.position, socket.rotation);
+            loosePole.SetActive(true);
+            jammedIn = trapdoor;
+            ShowFeedback("The pole jams the lid shut.");
         }
 
         private string GetHint()
