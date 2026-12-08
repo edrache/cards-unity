@@ -20,6 +20,14 @@ namespace OsrDungeon
         [Tooltip("Pole reach used when no pressure plate trap is assigned.")]
         [SerializeField, Min(0.1f)] private float poleRange = 2.5f;
 
+        [Header("Lantern Throw")]
+        [Tooltip("Farthest a thrown lantern lands (world units); a wall stops it sooner.")]
+        [SerializeField, Min(0.5f)] private float throwRange = 4f;
+        [Tooltip("Seconds the lantern is in the air.")]
+        [SerializeField, Min(0.05f)] private float throwFlightTime = 0.35f;
+        [Tooltip("Height of the arc drawn in flight (world units, visual only).")]
+        [SerializeField, Min(0f)] private float throwArcHeight = 0.5f;
+
         [Header("Gait: Stride")]
         [Tooltip("Distance covered by one step (world units).")]
         [SerializeField, Min(0.05f)] private float stepLength = 0.36f;
@@ -104,6 +112,8 @@ namespace OsrDungeon
         [SerializeField] private AudioClip[] doorOpenSounds = new AudioClip[0];
         [SerializeField] private AudioClip[] doorCloseSounds = new AudioClip[0];
         [SerializeField] private AudioClip[] lanternSetDownSounds = new AudioClip[0];
+        [Tooltip("A thrown lantern landing; empty uses the set-down sounds.")]
+        [SerializeField] private AudioClip[] lanternThrowSounds = new AudioClip[0];
         [SerializeField] private AudioClip[] lanternPickUpSounds = new AudioClip[0];
 
         public float MoveSpeed => moveSpeed;
@@ -157,6 +167,10 @@ namespace OsrDungeon
         public AudioClip[] DoorOpenSounds => doorOpenSounds;
         public AudioClip[] DoorCloseSounds => doorCloseSounds;
         public AudioClip[] LanternSetDownSounds => lanternSetDownSounds;
+        public AudioClip[] LanternThrowSounds => lanternThrowSounds.Length > 0 ? lanternThrowSounds : lanternSetDownSounds;
+        public float ThrowRange => throwRange;
+        public float ThrowFlightTime => throwFlightTime;
+        public float ThrowArcHeight => throwArcHeight;
         public AudioClip[] LanternPickUpSounds => lanternPickUpSounds;
     }
 }

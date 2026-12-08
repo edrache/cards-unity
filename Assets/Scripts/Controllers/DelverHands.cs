@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -21,6 +22,8 @@ namespace OsrDungeon
         [Tooltip("Tripwires the pole can cut.")]
         [SerializeField] private Tripwire[] tripwires = new Tripwire[0];
         [SerializeField] private PointerReticle reticle;
+        [Tooltip("Fire the lantern lights: thrown or set down on oil. Optional.")]
+        [SerializeField] private FireField fire;
         [SerializeField] private DelverProfile profile;
 
         private readonly Collider2D[] poleTouches = new Collider2D[8];
@@ -31,6 +34,7 @@ namespace OsrDungeon
         private SpriteRenderer poleOnFloor;
         private InputAction lanternAction;
         private InputAction probeAction;
+        private InputAction throwAction;
         private Rigidbody2D body;
         private Vector3 lanternGrip;
         private string lanternBinding;
@@ -39,11 +43,15 @@ namespace OsrDungeon
         private string pointerInteract;
         private string pointerLantern;
         private string pointerProbe;
+        private string pointerThrow;
+        private string keyProbe;
         private string feedback;
         private double feedbackUntil;
+        private string urgentHint = string.Empty;
 
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
+        public bool LanternInFlight { get; private set; }
         // Trap and far alcove are optional: generated dungeons do not contain them yet.
         // Elements disable themselves when their profile is missing; treat them as absent.
         private bool PlateActive => trap != null && trap.isActiveAndEnabled;
@@ -66,6 +74,7 @@ namespace OsrDungeon
             lanternGrip = lantern.localPosition;
             lanternAction = actions.FindAction("Player/Lantern", throwIfNotFound: true).Clone();
             probeAction = actions.FindAction("Player/Probe", throwIfNotFound: true).Clone();
+            throwAction = actions.FindAction("Player/Throw", throwIfNotFound: true).Clone();
             lanternBinding = ReadBindings(lanternAction);
             probeBinding = ReadBindings(probeAction);
             InputAction interact = actions.FindAction("Player/Interact", throwIfNotFound: true);
@@ -73,12 +82,15 @@ namespace OsrDungeon
             pointerInteract = ReadBindings(interact, "Keyboard&Mouse");
             pointerLantern = ReadBindings(lanternAction, "Keyboard&Mouse");
             pointerProbe = ReadBindings(probeAction, "Keyboard&Mouse");
+            pointerThrow = ReadBindings(throwAction, "Keyboard&Mouse");
+            keyProbe = ReadKeyboardBinding(probeAction);
         }
 
         private void OnEnable()
         {
             lanternAction.Enable();
             probeAction.Enable();
+            throwAction.Enable();
             foreach (Trapdoor trapdoor in trapdoors)
             {
                 if (trapdoor != null)
@@ -94,6 +106,13 @@ namespace OsrDungeon
 
             lanternAction.Disable();
             probeAction.Disable();
+            throwAction.Disable();
+            if (LanternInFlight)
+            {
+                // The flight coroutine stops with the component: land the lantern where it is.
+                StopAllCoroutines();
+                LanternInFlight = false;
+            }
             foreach (Trapdoor trapdoor in trapdoors)
             {
                 if (trapdoor != null)
@@ -108,6 +127,7 @@ namespace OsrDungeon
             // Null when Awake stopped early for a missing profile.
             lanternAction?.Dispose();
             probeAction?.Dispose();
+            throwAction?.Dispose();
         }
 
         private void Update()
@@ -119,20 +139,33 @@ namespace OsrDungeon
             // Knocked down or stepping over a wire: no hands, but the HUD still tells what happened.
             if (hold != null && hold.IsBusy)
             {
-                hud.Show(HoldsLantern, HoldsPole, Time.timeAsDouble < feedbackUntil ? feedback : string.Empty);
+                hud.Show(HoldsLantern, HoldsPole, urgentHint.Length > 0 ? urgentHint
+                    : Time.timeAsDouble < feedbackUntil ? feedback : string.Empty);
                 poleFeedback.HidePreview();
                 return;
             }
 
+            // Read before the lantern can leave the hand this frame: the same right click must not throw and probe.
+            bool lanternHeldAtStart = HoldsLantern;
             if (lanternAction.WasPressedThisFrame())
                 ToggleLantern();
+
+            if (throwAction.WasPressedThisFrame()
+                && !(throwAction.activeControl?.device is Mouse && !aim.Captured))
+                ThrowLantern(throwAction.activeControl?.device is Mouse);
+
+            // A lantern on the floor is an open flame: oil that reaches it catches.
+            if (fire != null && !HoldsLantern && !LanternInFlight)
+                fire.TryIgnite(lantern.position);
 
             // The pointer may reach as far as the pole does.
             if (HoldsPole)
                 aim.RequestRange(PoleRange);
 
+            // While the lantern is held the right mouse button throws it; the pole is probed with the key.
+            bool mouseProbe = probeAction.activeControl?.device is Mouse;
             if (probeAction.WasPressedThisFrame()
-                && !(probeAction.activeControl?.device is Mouse && !aim.Captured))
+                && !(mouseProbe && (!aim.Captured || lanternHeldAtStart || HoldsLantern)))
             {
                 if (PlateActive && (probeAction.activeControl?.device is Gamepad || !aim.HasPointer))
                     UsePole(trap.transform.position);
@@ -140,7 +173,7 @@ namespace OsrDungeon
                     UsePoleAtPointer();
             }
 
-            string hint = Time.timeAsDouble < feedbackUntil ? feedback : GetHint();
+            string hint = urgentHint.Length > 0 ? urgentHint : Time.timeAsDouble < feedbackUntil ? feedback : GetHint();
             hud.Show(HoldsLantern, HoldsPole, hint);
             if (aim.HasPointer)
                 OfferPointerHints();
@@ -156,7 +189,7 @@ namespace OsrDungeon
                 reticle.Offer(reach ? $"{pointerInteract}  Pick up the pole" : "Ten-foot pole\nToo far to reach",
                     reach, PointerReticle.PriorityTarget);
             }
-            else if (!HoldsLantern && ((Vector2)lantern.position - pointer).sqrMagnitude < 0.3f * 0.3f)
+            else if (!HoldsLantern && !LanternInFlight && ((Vector2)lantern.position - pointer).sqrMagnitude < 0.3f * 0.3f)
             {
                 bool reach = aim.CanReach(lantern.position, profile.PickupRange);
                 reticle.Offer(reach ? $"{pointerLantern}  Pick up the lantern" : "Lantern\nToo far to reach",
@@ -169,8 +202,11 @@ namespace OsrDungeon
                     reticle.Offer($"{pointerInteract}  Step over the wire", true, PointerReticle.PriorityTarget);
             }
 
+            if (HoldsLantern)
+                reticle.Offer($"{pointerThrow}  Throw the lantern", true, PointerReticle.PriorityAmbient);
+
             if (HoldsPole)
-                reticle.Offer($"{pointerProbe}  Probe with the pole", true, PointerReticle.PriorityAmbient);
+                reticle.Offer($"{(HoldsLantern ? keyProbe : pointerProbe)}  Probe with the pole", true, PointerReticle.PriorityAmbient);
         }
 
         public bool TryPickUpPole(bool requireAim)
@@ -199,6 +235,9 @@ namespace OsrDungeon
 
         private void ToggleLantern()
         {
+            if (LanternInFlight)
+                return;
+
             if (HoldsLantern)
             {
                 lantern.SetParent(dungeon, true);
@@ -206,6 +245,8 @@ namespace OsrDungeon
                 HoldsLantern = false;
                 feedbackUntil = 0;
                 SoundEffects.PlayRandom(this, profile.LanternSetDownSounds, profile.MixerGroup);
+                if (fire != null)
+                    fire.TryIgnite(lantern.position);
             }
             else if (aim.CanReach(lantern.position, profile.PickupRange))
             {
@@ -221,6 +262,59 @@ namespace OsrDungeon
             {
                 ShowFeedback("Return to the lantern to pick it up.");
             }
+        }
+
+        /// <summary>
+        /// Throws the held lantern at the pointer (or straight ahead on a gamepad), up to the throw range. A wall
+        /// stops it on the near side. It lands as if set down there, and lights any oil it lands on.
+        /// </summary>
+        private void ThrowLantern(bool atPointer)
+        {
+            if (!HoldsLantern || LanternInFlight)
+                return;
+
+            Vector2 from = body.position;
+            Vector2 target = atPointer && aim.HasPointer ? aim.PointerWorld : from + aim.Facing * profile.ThrowRange;
+            DelverAim.PoleContact hit = aim.GetPoleContact(target, profile.ThrowRange);
+            Vector2 landing = hit.Point;
+            if (hit.HitSolid)
+            {
+                Vector2 direction = hit.Point - from;
+                float distance = direction.magnitude;
+                landing = distance > 0.2f ? from + direction / distance * (distance - 0.2f) : from;
+            }
+
+            Vector3 start = lantern.position;
+            lantern.SetParent(dungeon, true);
+            lantern.position = start;
+            HoldsLantern = false;
+            LanternInFlight = true;
+            feedbackUntil = 0;
+            StartCoroutine(FlyLantern(start, landing));
+        }
+
+        private IEnumerator FlyLantern(Vector3 start, Vector2 landing)
+        {
+            float duration = profile.ThrowFlightTime;
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                float k = t / duration;
+                Vector2 ground = Vector2.Lerp(start, landing, k);
+                lantern.position = new Vector3(ground.x, ground.y + Mathf.Sin(Mathf.PI * k) * profile.ThrowArcHeight, start.z);
+                yield return null;
+            }
+
+            lantern.position = new Vector3(landing.x, landing.y, start.z);
+            LanternInFlight = false;
+            SoundEffects.PlayRandom(this, profile.LanternThrowSounds, profile.MixerGroup);
+            if (fire != null)
+                fire.TryIgnite(landing);
+        }
+
+        /// <summary>A hint that beats every other one while set (being on fire); empty clears it.</summary>
+        public void SetUrgentHint(string hint)
+        {
+            urgentHint = hint ?? string.Empty;
         }
 
         public void PreviewPole(bool visible)
@@ -375,6 +469,18 @@ namespace OsrDungeon
         private bool CanPickUpPole()
         {
             return aim.CanReach(loosePole.transform.position, profile.PickupRange);
+        }
+
+        /// <summary>The keyboard binding alone (the mouse one is taken by the throw while the lantern is held).</summary>
+        private static string ReadKeyboardBinding(InputAction action)
+        {
+            foreach (InputBinding binding in action.bindings)
+            {
+                if (binding.effectivePath.StartsWith("<Keyboard>"))
+                    return InputControlPath.ToHumanReadableString(binding.effectivePath, InputControlPath.HumanReadableStringOptions.OmitDevice);
+            }
+
+            return ReadBindings(action, "Keyboard&Mouse");
         }
 
         private static string ReadBindings(InputAction action, string group = null)

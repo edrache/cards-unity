@@ -87,15 +87,48 @@ namespace OsrDungeon
 
         public void Add(TrackRecord record)
         {
+            Add(record, null);
+        }
+
+        /// <summary>Adds a print; the one dropped to stay within capacity, if any, goes to <paramref name="dropped"/>.</summary>
+        public void Add(TrackRecord record, List<TrackRecord> dropped)
+        {
             if (records.Count >= capacity)
+            {
+                dropped?.Add(records[0]);
                 records.RemoveAt(0);
+            }
+
             records.Add(record);
         }
 
         /// <summary>Removes prints that have faded out; returns how many.</summary>
         public int Expire(double now)
         {
-            return records.RemoveAll(record => Opacity(record, now) <= 0f);
+            return Expire(now, null);
+        }
+
+        /// <summary>Removes prints that have faded out into <paramref name="removed"/>; returns how many.</summary>
+        public int Expire(double now, List<TrackRecord> removed)
+        {
+            return RemoveWhere(record => Opacity(record, now) <= 0f, removed);
+        }
+
+        /// <summary>Removes every print that matches, oldest first into <paramref name="removed"/>; returns how many.</summary>
+        public int RemoveWhere(Predicate<TrackRecord> match, List<TrackRecord> removed)
+        {
+            if (removed == null)
+                return records.RemoveAll(match);
+
+            int before = records.Count;
+            foreach (TrackRecord record in records)
+            {
+                if (match(record))
+                    removed.Add(record);
+            }
+
+            records.RemoveAll(match);
+            return before - records.Count;
         }
 
         /// <summary>Visible prints within <paramref name="radius"/> of a point, newest first.</summary>

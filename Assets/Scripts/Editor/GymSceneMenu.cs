@@ -24,7 +24,7 @@ namespace OsrDungeon.EditorTools
         private const string ProfilePath = ArtPath + "Profiles/";
         private static readonly string[] RequiredProfiles =
         {
-            "Delver_Default", "Lantern_Long", "Ambience_Default", "Trapdoor_Default", "Tripwire_Default", "RubbleClimb_Default",
+            "Delver_Default", "Lantern_Long", "Ambience_Default", "Trapdoor_Default", "Tripwire_Default", "RubbleClimb_Default", "Fire_Default",
             "Furniture_DiningTable", "Furniture_CookingHearth", "Furniture_PantryShelf",
             "Furniture_CrackedBarrel", "Furniture_PrisonCot", "Furniture_GuardTable", "Furniture_CellShackles",
             "Furniture_WeaponRack", "Furniture_Workbench", "Furniture_ForgeAnvil",
@@ -222,9 +222,11 @@ namespace OsrDungeon.EditorTools
 
             Tripwire tripwire = BuildTripwireStation(context, floor);
 
-            BuildTracksStation(context, floor, player);
+            TrackField tracks = BuildTracksStation(context, floor, player);
 
             BuildZooStation(context, floor);
+
+            BuildFireStation(context, floor, player, hands, tracks, gym);
 
             PaintTiles(grid, floor);
 
@@ -394,7 +396,7 @@ namespace OsrDungeon.EditorTools
         /// trails on. Substance assets are created with the design's starting values only if missing, so tuning
         /// done in the Inspector survives a rebuild.
         /// </summary>
-        private static void BuildTracksStation(Context context, HashSet<Vector2Int> floor, GameObject player)
+        private static TrackField BuildTracksStation(Context context, HashSet<Vector2Int> floor, GameObject player)
         {
             AddRect(floor, 63, 14, 97, 21);
             context.Label("TRACKS\nstep in, walk on", Tiles(80, 20.6f));
@@ -434,19 +436,107 @@ namespace OsrDungeon.EditorTools
             var aim = player.GetComponent<DelverAim>();
             if (aim != null)
                 Set(maker, "facing", new SerializedObject(aim).FindProperty("rig").objectReferenceValue);
+            return field;
+        }
+
+        /// <summary>
+        /// Fire bay east of the Zoo: oil pool A, a seeded fuse of oil prints (with a diagonal kink) to pool B, pool C
+        /// behind a wall stub for throws over a distance and against a wall, and open floor to lay own trails.
+        /// Every oil patch in the Gym holds fuel.
+        /// </summary>
+        private static void BuildFireStation(Context context, HashSet<Vector2Int> floor, GameObject player,
+            DelverHands hands, TrackField tracks, Transform gym)
+        {
+            AddRect(floor, 162, 14, 190, 23);
+            // Wall stub from the north wall, between the start of the bay and pool C.
+            for (int y = 20; y <= 23; y++)
+            for (int x = 176; x <= 177; x++)
+                floor.Remove(new Vector2Int(x, y));
+            context.Label("FIRE\nRMB: throw the lantern\nOn fire? Run!", Tiles(166, 22.6f));
+
+            var oil = AssetDatabase.LoadAssetAtPath<SubstanceDefinition>(ArtPath + "Substances/Oil.asset");
+            Transform station = context.Child("Fire", Tiles(162, 14));
+            BuildSubstancePatch(context, "Oil Pool A", oil, Tiles(167.5f, 17.5f), 0f, station, new Vector2(2f, 2f));
+            BuildSubstancePatch(context, "Oil Pool B", oil, Tiles(184f, 17.5f), 180f, station, new Vector2(2f, 2f));
+            BuildSubstancePatch(context, "Oil Pool C", oil, Tiles(180f, 22f), 0f, station, new Vector2(1.5f, 1f));
+
+            var fire = context.Child("Fire Field", Vector2.zero, station).gameObject.AddComponent<FireField>();
+            Set(fire, "profile", LoadProfile<FireProfile>("Fire_Default"));
+            Set(fire, "tracks", tracks);
+            Set(fire, "litMaterial", context.LitMaterial);
+            var oilPatches = new List<SubstancePatch>();
+            foreach (SubstancePatch patch in gym.GetComponentsInChildren<SubstancePatch>(true))
+            {
+                if (patch.Definition != null && patch.Definition.Kind == SubstanceKind.Oil)
+                    oilPatches.Add(patch);
+            }
+            SetArray(fire, "oilPatches", oilPatches);
+            Set(tracks, "fire", fire);
+            Set(hands, "fire", fire);
+
+            var seed = context.Child("Oil Fuse", Vector2.zero, station).gameObject.AddComponent<OilTrailSeed>();
+            Set(seed, "field", tracks);
+            Set(seed, "oil", oil);
+            var fuse = new SerializedObject(seed);
+            Vector2[] trail = Trail(0.36f, Tiles(169.7f, 17.5f), Tiles(174.5f, 17.5f), Tiles(177.2f, 18.7f), Tiles(181.8f, 18.7f));
+            SerializedProperty points = fuse.FindProperty("points");
+            points.arraySize = trail.Length;
+            for (int i = 0; i < trail.Length; i++)
+                points.GetArrayElementAtIndex(i).vector2Value = trail[i];
+            fuse.ApplyModifiedPropertiesWithoutUndo();
+
+            var burning = player.GetComponent<DelverBurning>();
+            if (burning == null)
+                burning = player.AddComponent<DelverBurning>();
+            Transform oldFlame = player.transform.Find("On Fire");
+            if (oldFlame != null)
+                Object.DestroyImmediate(oldFlame.gameObject);
+            var flame = new GameObject("On Fire").AddComponent<SpriteRenderer>();
+            flame.transform.SetParent(player.transform, false);
+            flame.transform.localPosition = new Vector3(0f, -0.3f, 0f);
+            flame.transform.localScale = Vector3.one * 1.3f;
+            FireProfile fireProfile = LoadProfile<FireProfile>("Fire_Default");
+            flame.sharedMaterial = fireProfile.FlameMaterial;
+            flame.sortingOrder = 11;
+            flame.enabled = false;
+            Set(burning, "field", fire);
+            Set(burning, "fireProfile", fireProfile);
+            Set(burning, "flame", flame);
+        }
+
+        /// <summary>Points every <paramref name="step"/> world units along a polyline.</summary>
+        private static Vector2[] Trail(float step, params Vector2[] corners)
+        {
+            var points = new List<Vector2> { corners[0] };
+            float carried = 0f;
+            for (int i = 1; i < corners.Length; i++)
+            {
+                Vector2 from = corners[i - 1];
+                Vector2 direction = corners[i] - from;
+                float length = direction.magnitude;
+                direction /= length;
+                for (float at = step - carried; at <= length; at += step)
+                    points.Add(from + direction * at);
+                carried = (carried + length) % step;
+            }
+
+            return points.ToArray();
         }
 
         private static void BuildSubstancePatch(Context context, string name, SubstanceDefinition substance,
-            Vector2 position, float angle, Transform parent = null)
+            Vector2 position, float angle, Transform parent = null, Vector2? size = null)
         {
+            Vector2 area = size ?? new Vector2(0.9f, 0.68f);
             var patchObject = context.Child(name, position, parent);
             SpriteRenderer sprite = context.AddSprite("Patch", context.Patch, patchObject, Vector2.zero, angle, 2.4f);
+            // The blob art covers the default trigger at scale 2.4; a bigger pool stretches it to match.
+            sprite.transform.localScale = new Vector3(2.4f * area.x / 0.9f, 2.4f * area.y / 0.68f, 1f);
             sprite.color = substance.Color;
             // Patches sit above floor tiles (-3) and under prints (-1).
             sprite.sortingOrder = -2;
             var trigger = patchObject.gameObject.AddComponent<BoxCollider2D>();
             trigger.isTrigger = true;
-            trigger.size = new Vector2(0.9f, 0.68f);
+            trigger.size = area;
             var patch = patchObject.gameObject.AddComponent<SubstancePatch>();
             Set(patch, "definition", substance);
             Set(patch, "sprite", sprite);

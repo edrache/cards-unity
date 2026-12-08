@@ -26,6 +26,13 @@ namespace OsrDungeon
 
         public FootLoad Load => load;
 
+        /// <summary>Strength of oil on the feet now (0 when the feet carry something else or nothing).</summary>
+        public float FootOil(double now) =>
+            load.HasLoad && load.Profile.Kind == SubstanceKind.Oil ? load.Strength(now) : 0f;
+
+        /// <summary>Whatever was on the feet is gone (burned off).</summary>
+        public void ClearFeet() => load.Clear();
+
         private void Awake()
         {
             if (profile == null)

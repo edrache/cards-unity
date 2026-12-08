@@ -20,6 +20,16 @@ namespace OsrDungeon
                 sprite.color = definition.Color;
         }
 
+        /// <summary>The substance is used up (burned): the patch stops soaking feet and disappears.</summary>
+        public void BurnOut()
+        {
+            if (sprite != null)
+                sprite.enabled = false;
+            if (TryGetComponent(out Collider2D area))
+                area.enabled = false;
+            enabled = false;
+        }
+
         private void OnTriggerEnter2D(Collider2D other)
         {
             if (definition != null && other.attachedRigidbody != null && other.attachedRigidbody.TryGetComponent(out TrackMaker maker))

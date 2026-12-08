@@ -47,6 +47,9 @@ namespace OsrDungeon
 
         public Vector2 PointerScreen { get; private set; }
         public Vector2 PointerWorld { get; private set; }
+
+        /// <summary>Where the delver faces (the aim rig's up axis).</summary>
+        public Vector2 Facing => rig != null ? (Vector2)rig.up : Vector2.up;
         public bool HasPointer => Mouse.current != null;
 
         /// <summary>True while the mouse drives the pointer (system cursor locked and hidden).</summary>

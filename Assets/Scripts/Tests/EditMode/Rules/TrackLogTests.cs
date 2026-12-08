@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace OsrDungeon.Rules.Tests
@@ -79,6 +80,53 @@ namespace OsrDungeon.Rules.Tests
 
             Assert.That(found.MakerId, Is.EqualTo(7));
             Assert.That(found.Side, Is.EqualTo(FootSide.Right));
+        }
+
+        [Test]
+        public void Add_BeyondCapacity_ReportsDropped()
+        {
+            var log = new TrackLog(2);
+            var dropped = new List<TrackRecord>();
+
+            log.Add(Print(1, 0, 0), dropped);
+            log.Add(Print(2, 0, 0), dropped);
+            Assert.That(dropped, Is.Empty);
+
+            log.Add(Print(3, 0, 0), dropped);
+            Assert.That(dropped.Count, Is.EqualTo(1));
+            Assert.That(dropped[0].X, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void Expire_ReportsRemoved()
+        {
+            var log = new TrackLog();
+            log.Add(Print(1, 0, 0, lifetime: 10));
+            log.Add(Print(2, 0, 0, lifetime: 100));
+            var removed = new List<TrackRecord>();
+
+            int count = log.Expire(50, removed);
+
+            Assert.That(count, Is.EqualTo(1));
+            Assert.That(removed.Count, Is.EqualTo(1));
+            Assert.That(removed[0].X, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void RemoveWhere_RemovesAndReports()
+        {
+            var log = new TrackLog();
+            log.Add(Print(1, 0, 0));
+            log.Add(new TrackRecord(2, 0, 0f, SubstanceKind.Oil, 1, FootKind.Boot, TrackShape.Footprint, FootSide.Left, 0, 1f, 100));
+            log.Add(new TrackRecord(3, 0, 0f, SubstanceKind.Oil, 1, FootKind.Boot, TrackShape.Footprint, FootSide.Right, 0, 1f, 100));
+            var removed = new List<TrackRecord>();
+
+            int count = log.RemoveWhere(r => r.Substance == SubstanceKind.Oil, removed);
+
+            Assert.That(count, Is.EqualTo(2));
+            Assert.That(removed.ConvertAll(r => r.X), Is.EqualTo(new[] { 2f, 3f }));
+            Assert.That(log.Count, Is.EqualTo(1));
+            Assert.That(log.Records[0].Substance, Is.EqualTo(SubstanceKind.Blood));
         }
     }
 }

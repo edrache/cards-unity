@@ -19,9 +19,12 @@ namespace OsrDungeon
         [Tooltip("Size of a print relative to its sprite.")]
         [SerializeField, Range(0.5f, 3f)] private float printScale = 1.3f;
         [SerializeField, Min(1)] private int capacity = TrackLog.DefaultCapacity;
+        [Tooltip("Oil prints hold fuel for this fire field. Optional.")]
+        [SerializeField] private FireField fire;
 
         private readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
         private readonly Dictionary<SubstanceKind, Color> colors = new Dictionary<SubstanceKind, Color>();
+        private readonly List<TrackRecord> removed = new List<TrackRecord>();
         private TrackLog log;
         private int shown;
 
@@ -38,13 +41,38 @@ namespace OsrDungeon
 
         public void Add(TrackRecord record)
         {
-            Log.Add(record);
+            if (fire == null)
+            {
+                Log.Add(record);
+                return;
+            }
+
+            removed.Clear();
+            Log.Add(record, removed);
+            fire.AddPrintFuel(record);
+            ReturnFuel();
+        }
+
+        private void ReturnFuel()
+        {
+            foreach (TrackRecord print in removed)
+                fire.RemovePrintFuel(print);
+            removed.Clear();
         }
 
         private void LateUpdate()
         {
             double now = Time.timeAsDouble;
-            Log.Expire(now);
+            if (fire == null)
+            {
+                Log.Expire(now);
+            }
+            else
+            {
+                removed.Clear();
+                Log.Expire(now, removed);
+                ReturnFuel();
+            }
 
             IReadOnlyList<TrackRecord> records = Log.Records;
             for (int i = 0; i < records.Count; i++)

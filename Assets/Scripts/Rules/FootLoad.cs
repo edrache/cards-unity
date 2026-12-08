@@ -65,6 +65,13 @@ namespace OsrDungeon
             return (float)Math.Max(0.0, Math.Min(1.0, Math.Min(stepShare, timeShare)));
         }
 
+        /// <summary>Nothing on the feet any more (burned off, washed off).</summary>
+        public void Clear()
+        {
+            HasLoad = false;
+            stepsLeft = 0;
+        }
+
         /// <summary>Strength of the next print; uses one step. False (and the load is gone) once nothing is left.</summary>
         public bool TryTakeStep(double now, out float strength)
         {

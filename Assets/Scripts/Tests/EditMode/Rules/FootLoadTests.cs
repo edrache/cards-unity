@@ -95,5 +95,17 @@ namespace OsrDungeon.Rules.Tests
             Assert.That(load.TryTakeStep(5, out float strength), Is.True);
             Assert.That(strength, Is.EqualTo(1f).Within(1e-4));
         }
+
+        [Test]
+        public void Clear_RemovesLoad()
+        {
+            var load = new FootLoad();
+            load.Soak(Water, 0);
+
+            load.Clear();
+
+            Assert.That(load.HasLoad, Is.False);
+            Assert.That(load.TryTakeStep(0, out _), Is.False);
+        }
     }
 }
