@@ -1,50 +1,65 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace OsrDungeon
 {
     /// <summary>
-    /// Lets the delver open any door in reach: a closed door takes a short timed action, a locked door
+    /// Lets the delver work any door in reach: a closed door takes a short timed action, a locked door
     /// uses a pocket key (consumed when the door opens) or is picked through its <see cref="LockAttempt"/>.
+    /// An open door shuts on a press; holding on until the reticle fills bars it from the delver's side.
+    /// With a pointer, the door under the <see cref="PointerReticle"/> is worked and the hint sits beside it;
+    /// without one (gamepad), the nearest door is worked and the hint sits on the door.
     /// World time keeps running throughout; leaving the door pauses picking without losing progress.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(DelverAim), typeof(KeyRing))]
     public sealed class DoorOperator : MonoBehaviour
     {
-        private const string PromptPrefix = "Click or press E / Y: ";
-        private const double FeedbackDuration = 0.8;
+        private const double FeedbackDuration = 0.9;
 
         private enum Action
         {
             None,
             Timed,
-            Picking
+            Picking,
+            Barring
         }
 
+        [SerializeField] private InputActionAsset actions;
         [SerializeField] private PrototypeHud hud;
+        [SerializeField] private PointerReticle reticle;
+        [Tooltip("How long the press must be held after closing a door to bar it.")]
+        [SerializeField, Min(0.1f)] private float barHoldDuration = 0.9f;
         [SerializeField, Min(0.5f)] private float searchRadius = 2f;
 
         private readonly Collider2D[] nearby = new Collider2D[16];
         private Rigidbody2D body;
         private DelverAim aim;
         private KeyRing keys;
+        private string pointerBinding;
+        private string padBinding;
 
         private Door focused;
-        private bool aimedAtFocused;
+        private bool focusedInReach;
         private Door shown;
         private Door active;
         private Action action;
         private bool timedUsesKey;
+        private double timedStartedAt;
         private double timedEndsAt;
+        private string status;
         private string feedback;
         private double feedbackUntil;
-        private string lastPrompt;
-        private bool panelVisible;
+        private string panelText;
+        private bool panelShowsLock;
 
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
             aim = GetComponent<DelverAim>();
             keys = GetComponent<KeyRing>();
+            InputAction interact = actions.FindAction("Player/Interact", throwIfNotFound: true);
+            pointerBinding = ReadBindings(interact, "Keyboard&Mouse");
+            padBinding = ReadBindings(interact, "Gamepad");
         }
 
         private void OnDisable()
@@ -58,24 +73,33 @@ namespace OsrDungeon
                 Interrupt();
         }
 
-        /// <summary>Chooses the door to work on. Returns true when the pointer aims at a usable door.</summary>
+        /// <summary>Chooses the door to work on. Returns true when the pointer rests on a door.</summary>
         public bool UpdateFocus(bool requireAim)
         {
-            if (action != Action.None && active != null && !active.IsOpen && active.IsInRange(body.position))
+            bool aimedInReach = false;
+            Door aimed = requireAim ? FindDoorUnderPointer(out aimedInReach) : null;
+            // A running action keeps the hands on its door; lock picking also ends when the pointer leaves it.
+            bool keepActive = action != Action.None && active != null && !active.IsOpen
+                && active.IsInRange(body.position) && !(requireAim && action == Action.Picking && aimed != active);
+            if (keepActive)
             {
                 focused = active;
-                aimedAtFocused = requireAim && active.Target.OverlapPoint(aim.PointerWorld);
+                focusedInReach = true;
             }
             else
             {
-                focused = FindDoor(requireAim, out aimedAtFocused);
+                focused = requireAim ? aimed : FindNearestDoor();
+                focusedInReach = requireAim ? aimedInReach : focused != null;
             }
 
-            return requireAim && aimedAtFocused;
+            return requireAim && focused != null;
         }
 
-        /// <summary>Runs prompts and door actions. Returns true when the press was used on a door.</summary>
-        public bool Handle(bool pressed, bool requireAim)
+        /// <summary>
+        /// Runs door actions and hints. <paramref name="held"/> is whether the press is still down.
+        /// Returns true when the press was used on a door.
+        /// </summary>
+        public bool Handle(bool pressed, bool held, bool requireAim)
         {
             double now = Time.timeAsDouble;
             if (focused != shown)
@@ -84,71 +108,73 @@ namespace OsrDungeon
                     Interrupt();
 
                 shown = focused;
-                lastPrompt = null;
                 if (focused != null)
                     hud.SetAnchor(focused.transform);
             }
 
-            bool hit = pressed && focused != null
-                && (!requireAim || aimedAtFocused || action != Action.None && hud.IsOverTimingDial(aim.PointerScreen));
-
+            // While an action runs the hands are already on the door: any press belongs to it.
+            bool hit = pressed && focused != null && (focusedInReach || action != Action.None);
+            float fill = -1f;
             switch (action)
             {
                 case Action.Timed:
                     if (now >= timedEndsAt)
                         CompleteTimed(now);
-                    return hit;
+                    else
+                        fill = Progress(timedStartedAt, timedEndsAt, now);
+                    break;
 
                 case Action.Picking:
                     UpdatePicking(hit, now);
-                    return hit;
+                    break;
+
+                case Action.Barring:
+                    fill = UpdateBarring(held, now);
+                    break;
+
+                default:
+                    if (hit)
+                        Begin(focused, now);
+                    break;
             }
 
-            if (focused == null)
-            {
-                if (panelVisible && now >= feedbackUntil)
-                    Hide();
-                return false;
-            }
-
-            if (hit)
-            {
-                Begin(focused, now);
-                return true;
-            }
-
-            if (now >= feedbackUntil)
-                ShowPrompt();
-
-            return false;
+            Present(now, fill, requireAim ? pointerBinding : padBinding, requireAim);
+            return hit;
         }
 
-        private Door FindDoor(bool requireAim, out bool aimed)
+        /// <summary>The door whose doorway is under the pointer; <paramref name="inReach"/> says if the hands get there.</summary>
+        private Door FindDoorUnderPointer(out bool inReach)
         {
-            aimed = false;
+            inReach = false;
+            int count = Physics2D.OverlapPoint(aim.PointerWorld, new ContactFilter2D { useTriggers = true }, nearby);
+            for (int i = 0; i < count; i++)
+            {
+                Door door = nearby[i].GetComponentInParent<Door>();
+                if (door == null || !door.Owns(nearby[i]))
+                    continue;
+
+                Vector2 nearest = door.Doorway.ClosestPoint(body.position);
+                inReach = aim.CanReach(nearest, door.InteractionRange, door.Target);
+                return door;
+            }
+
+            return null;
+        }
+
+        /// <summary>The nearest reachable door, for input without a pointer (gamepad).</summary>
+        private Door FindNearestDoor()
+        {
             Vector2 position = body.position;
-            int count = Physics2D.OverlapCircle(position, searchRadius, new ContactFilter2D { useTriggers = false }, nearby);
+            int count = Physics2D.OverlapCircle(position, searchRadius, new ContactFilter2D { useTriggers = true }, nearby);
             Door best = null;
             float bestDistance = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
                 Door door = nearby[i].GetComponentInParent<Door>();
-                if (door == null || door.IsOpen || door.Target != nearby[i] || !door.IsInRange(position))
+                if (door == null || door.Doorway != nearby[i] || !door.IsInRange(position))
                     continue;
 
-                if (requireAim)
-                {
-                    if (door.Target.OverlapPoint(aim.PointerWorld)
-                        && aim.CanReach(aim.PointerWorld, door.InteractionRange, door.Target))
-                    {
-                        aimed = true;
-                        return door;
-                    }
-
-                    continue;
-                }
-
-                Vector2 nearest = door.Target.ClosestPoint(position);
+                Vector2 nearest = door.Doorway.ClosestPoint(position);
                 float distance = (nearest - position).sqrMagnitude;
                 if (distance < bestDistance && aim.CanReach(nearest, door.InteractionRange, door.Target))
                 {
@@ -162,19 +188,42 @@ namespace OsrDungeon
 
         private bool UsesKey(Door door)
         {
-            return door.State == DoorState.Locked && keys.Count > 0 && door.Picking.Reached == 0;
+            return !door.IsBarred && door.State == DoorState.Locked && keys.Count > 0 && door.Picking.Reached == 0;
         }
 
         private void Begin(Door door, double now)
         {
+            if (door.IsOpen)
+            {
+                if (!door.IsDoorwayClear())
+                {
+                    Feedback("Something is in the doorway.", now);
+                    return;
+                }
+
+                active = door;
+                aim.Reach(0.13f);
+                door.Close();
+                action = Action.Barring;
+                timedStartedAt = now;
+                return;
+            }
+
+            if (!door.CanUnbarFrom(body.position))
+            {
+                Feedback("It does not budge.", now);
+                return;
+            }
+
             active = door;
             aim.Reach(0.13f);
-            if (door.State == DoorState.Closed || UsesKey(door))
+            if (door.IsBarred || door.State == DoorState.Closed || UsesKey(door))
             {
                 action = Action.Timed;
-                timedUsesKey = door.State == DoorState.Locked;
+                timedUsesKey = UsesKey(door);
+                timedStartedAt = now;
                 timedEndsAt = now + door.OpenDuration;
-                Show(timedUsesKey ? "Turning the key..." : "Opening...");
+                status = door.IsBarred ? "Lifting the bar..." : timedUsesKey ? "Turning the key..." : "Opening...";
                 return;
             }
 
@@ -196,6 +245,31 @@ namespace OsrDungeon
             Feedback("Door open", now);
         }
 
+        private float UpdateBarring(bool held, double now)
+        {
+            if (!held)
+            {
+                action = Action.None;
+                Feedback("Door closed", now);
+                return -1f;
+            }
+
+            float progress = Progress(timedStartedAt, timedStartedAt + barHoldDuration, now);
+            if (progress < 1f)
+                return progress;
+
+            action = Action.None;
+            aim.Reach(0.13f);
+            active.Bar(body.position);
+            Feedback("Door barred", now);
+            return -1f;
+        }
+
+        private static float Progress(double start, double end, double now)
+        {
+            return end > start ? Mathf.Clamp01((float)((now - start) / (end - start))) : 1f;
+        }
+
         private void UpdatePicking(bool hit, double now)
         {
             LockAttempt picking = active.Picking;
@@ -206,13 +280,6 @@ namespace OsrDungeon
             }
 
             Report(picking.Update(now), now);
-            if (action != Action.Picking)
-                return;
-
-            string message = now < feedbackUntil ? feedback : $"{active.Lock.DisplayName} lock: press in the gold sector";
-            hud.ShowLock(message, picking.WindowStart, picking.WindowEnd, picking.Progress(now),
-                picking.Reached, picking.TumblerCount);
-            panelVisible = true;
         }
 
         private void Report(LockStep step, double now)
@@ -226,10 +293,10 @@ namespace OsrDungeon
                     Feedback("Door open", now);
                     break;
                 case LockStep.Early:
-                    SetFeedback(single ? "Too early." : "Too early - a tumbler slipped.", now);
+                    Feedback(single ? "Too early." : "Too early - a tumbler slipped.", now);
                     break;
                 case LockStep.Late:
-                    SetFeedback(single ? "Too late." : "Too late - a tumbler slipped.", now);
+                    Feedback(single ? "Too late." : "Too late - a tumbler slipped.", now);
                     break;
             }
         }
@@ -242,50 +309,106 @@ namespace OsrDungeon
             if (action == Action.Picking)
                 active.Picking.Cancel();
 
+            Action interrupted = action;
             action = Action.None;
-            if (hud != null)
-                Feedback(active.State == DoorState.Locked && active.Picking.Reached > 0
-                    ? "Attempt paused. Come back to continue."
-                    : "Interrupted.", Time.timeAsDouble);
+            Feedback(interrupted == Action.Barring ? "Door closed"
+                : active.State == DoorState.Locked && active.Picking.Reached > 0
+                ? "Attempt paused. Come back to continue."
+                : "Interrupted.", Time.timeAsDouble);
         }
 
-        private void ShowPrompt()
+        /// <summary>Shows what the hands can do: beside the reticle with a pointer, on the door without one.</summary>
+        private void Present(double now, float fill, string binding, bool pointer)
         {
-            string prompt = focused.State == DoorState.Closed ? "open the door"
-                : UsesKey(focused) ? $"use a key ({keys.Count} left)"
-                : focused.Picking.Reached > 0 ? $"keep picking the {focused.Lock.DisplayName} lock"
-                : $"pick the {focused.Lock.DisplayName} lock";
-            if (prompt == lastPrompt && panelVisible)
+            bool feedbackShown = now < feedbackUntil;
+            string message;
+            bool actionable = true;
+            switch (action)
+            {
+                case Action.Timed:
+                    message = status;
+                    break;
+                case Action.Barring:
+                    message = "Door closed\nKeep holding to bar it";
+                    break;
+                case Action.Picking:
+                    message = feedbackShown ? feedback : $"{active.Lock.DisplayName} lock\n{binding}  when the needle is in gold";
+                    break;
+                default:
+                    message = feedbackShown ? feedback : focused != null ? Describe(focused, binding, out actionable) : null;
+                    if (feedbackShown)
+                        actionable = false;
+                    break;
+            }
+
+            if (pointer)
+            {
+                if (message != null)
+                    reticle.Offer(message, actionable, action != Action.None || feedbackShown
+                        ? PointerReticle.PriorityAction : PointerReticle.PriorityTarget);
+                if (fill >= 0f)
+                    reticle.OfferFill(fill);
+            }
+
+            if (action == Action.Picking)
+            {
+                LockAttempt picking = active.Picking;
+                string label = pointer ? $"{active.Lock.DisplayName} lock" : message;
+                hud.ShowLock(label, picking.WindowStart, picking.WindowEnd, picking.Progress(now),
+                    picking.Reached, picking.TumblerCount);
+                panelShowsLock = true;
+                return;
+            }
+
+            // The panel on the door only carries hints when there is no pointer to put them beside.
+            string panel = pointer ? null : message;
+            if (panel == panelText && !panelShowsLock)
                 return;
 
-            lastPrompt = prompt;
-            Show(PromptPrefix + prompt);
+            panelText = panel;
+            panelShowsLock = false;
+            if (panel == null)
+                hud.HideInteraction();
+            else
+                hud.ShowMessage(panel);
         }
 
-        private void SetFeedback(string message, double now)
+        private string Describe(Door door, string binding, out bool actionable)
+        {
+            string name = door.State == DoorState.Locked ? $"{door.Lock.DisplayName} lock" : "Door";
+            actionable = false;
+            if (!focusedInReach)
+                return $"{name}\nToo far to reach";
+            if (!door.CanUnbarFrom(body.position))
+                return "Door\nBarred from the other side";
+
+            actionable = true;
+            if (door.IsOpen)
+                return $"{binding}  Close the door\nHold  Bar it";
+            if (door.IsBarred)
+                return $"Barred door\n{binding}  Lift the bar";
+            if (door.State == DoorState.Closed)
+                return $"{binding}  Open the door";
+            if (UsesKey(door))
+                return $"{name}\n{binding}  Unlock with a key ({keys.Count} left)";
+            return door.Picking.Reached > 0
+                ? $"{name}\n{binding}  Keep picking the lock"
+                : $"{name}\n{binding}  Pick the lock";
+        }
+
+        private void Feedback(string message, double now)
         {
             feedback = message;
             feedbackUntil = now + FeedbackDuration;
         }
 
-        private void Feedback(string message, double now)
+        private static string ReadBindings(InputAction action, string group)
         {
-            SetFeedback(message, now);
-            lastPrompt = null;
-            Show(message);
-        }
-
-        private void Show(string message)
-        {
-            hud.ShowMessage(message);
-            panelVisible = true;
-        }
-
-        private void Hide()
-        {
-            hud.HideInteraction();
-            panelVisible = false;
-            lastPrompt = null;
+            return action.GetBindingDisplayString(InputBinding.MaskByGroup(group),
+                    InputBinding.DisplayStringOptions.DontIncludeInteractions)
+                .Replace("Left Button", "LMB")
+                .Replace("Right Button", "RMB")
+                .Replace(" | ", " / ");
         }
     }
 }

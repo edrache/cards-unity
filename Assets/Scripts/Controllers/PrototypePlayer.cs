@@ -8,6 +8,7 @@ namespace OsrDungeon
     public sealed class PrototypePlayer : MonoBehaviour
     {
         [SerializeField] private InputActionAsset actions;
+        [SerializeField] private PointerReticle reticle;
         [SerializeField, Min(0.1f)] private float moveSpeed = 3.2f;
 
         private Rigidbody2D body;
@@ -39,6 +40,7 @@ namespace OsrDungeon
             move.Disable();
             interact.Disable();
             movement = Vector2.zero;
+            Cursor.visible = true;
         }
 
         private void OnDestroy()
@@ -53,15 +55,18 @@ namespace OsrDungeon
 
             bool pressed = interact.WasPressedThisFrame();
             bool pointerInput = interact.activeControl?.device is Mouse;
-            bool overInterface = aim.HasPointer && (hands.HoldsPole || pressed && pointerInput)
-                && aim.IsPointerOverInterface();
+            // The reticle is the cursor in the world; the system cursor only shows over the interface.
+            bool overInterface = aim.HasPointer && aim.IsPointerOverInterface();
+            Cursor.visible = overInterface;
+            reticle.SetHidden(overInterface);
             if (overInterface && pointerInput)
                 pressed = false;
+            bool held = interact.IsPressed() && !(overInterface && pointerInput);
 
             bool requireAim = aim.HasPointer && !(interact.activeControl?.device is Gamepad);
             bool aimedAtDoor = doors.UpdateFocus(requireAim);
             hands.PreviewPole(!overInterface && !aimedAtDoor);
-            if (doors.Handle(pressed, requireAim) || !pressed)
+            if (doors.Handle(pressed, held, requireAim) || !pressed)
                 return;
 
             if (!hands.TryPickUpPole(pointerInput) && pointerInput)

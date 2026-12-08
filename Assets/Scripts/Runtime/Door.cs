@@ -28,6 +28,11 @@ namespace OsrDungeon
         [SerializeField, Min(0.1f)] private float interactionRange = 1.45f;
         [Tooltip("Seconds it takes to open an unlocked closed door.")]
         [SerializeField, Min(0f)] private float openDuration = 0.5f;
+        [Tooltip("Seconds it takes to lift the bar before a barred door opens.")]
+        [SerializeField, Min(0f)] private float unbarDuration = 0.6f;
+
+        private readonly Collider2D[] blockers = new Collider2D[8];
+        private float barredSide;
 
         public DoorState State { get; private set; }
         public bool IsOpen => State == DoorState.Open;
@@ -36,13 +41,23 @@ namespace OsrDungeon
         /// <summary>Lock-picking progress; kept for the door's lifetime so walking away never resets it.</summary>
         public LockAttempt Picking { get; private set; }
 
+        /// <summary>The closed door's blocking collider; inactive while the door is open.</summary>
         public Collider2D Target { get; private set; }
+
+        /// <summary>Trigger covering the doorway in every state, so an open door can still be reached and closed.</summary>
+        public BoxCollider2D Doorway { get; private set; }
+
+        /// <summary>Barred from one side: only a delver on that side can lift the bar.</summary>
+        public bool IsBarred { get; private set; }
+
         public float InteractionRange => interactionRange;
-        public float OpenDuration => State == DoorState.Locked ? lockProfile.KeyOpenDuration : openDuration;
+        public float OpenDuration => IsBarred ? unbarDuration
+            : State == DoorState.Locked ? lockProfile.KeyOpenDuration : openDuration;
 
         private void Awake()
         {
             Target = closedVisual.GetComponent<Collider2D>();
+            Doorway = CreateDoorway();
             State = initialState;
             if (State == DoorState.Locked && (lockProfile == null || !lockProfile.HasTumblers))
             {
@@ -59,14 +74,79 @@ namespace OsrDungeon
 
         public bool IsInRange(Vector2 position)
         {
-            Vector2 nearest = Target != null ? Target.ClosestPoint(position) : (Vector2)transform.position;
-            return (nearest - position).sqrMagnitude <= interactionRange * interactionRange;
+            return (Doorway.ClosestPoint(position) - position).sqrMagnitude <= interactionRange * interactionRange;
+        }
+
+        public bool Owns(Collider2D collider)
+        {
+            return collider == Doorway || collider == Target;
         }
 
         public void Open()
         {
+            IsBarred = false;
             State = DoorState.Open;
             ApplyState();
+        }
+
+        /// <summary>Swings an open door shut. A door that was locked stays merely closed: its lock is open.</summary>
+        public void Close()
+        {
+            State = DoorState.Closed;
+            ApplyState();
+        }
+
+        /// <summary>True when no solid body (the delver included) stands in the doorway.</summary>
+        public bool IsDoorwayClear()
+        {
+            Transform frame = Doorway.transform;
+            Vector2 size = Vector2.Scale(Doorway.size, frame.lossyScale) * 0.8f;
+            Vector2 center = frame.TransformPoint(Doorway.offset);
+            int count = Physics2D.OverlapBox(center, size, frame.eulerAngles.z,
+                new ContactFilter2D { useTriggers = false }, blockers);
+            for (int i = 0; i < count; i++)
+            {
+                if (blockers[i] != Target)
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Drops the bar on the side of <paramref name="position"/>; the door must be closed.</summary>
+        public void Bar(Vector2 position)
+        {
+            if (State == DoorState.Open)
+                return;
+
+            IsBarred = true;
+            barredSide = SideOf(position);
+        }
+
+        public bool CanUnbarFrom(Vector2 position)
+        {
+            return !IsBarred || SideOf(position) == barredSide;
+        }
+
+        private float SideOf(Vector2 position)
+        {
+            return Mathf.Sign(transform.InverseTransformPoint(position).y);
+        }
+
+        private BoxCollider2D CreateDoorway()
+        {
+            var doorway = new GameObject("Doorway");
+            doorway.layer = closedVisual.layer;
+            Transform frame = doorway.transform;
+            frame.SetParent(closedVisual.transform.parent, false);
+            frame.localPosition = closedVisual.transform.localPosition;
+            frame.localRotation = closedVisual.transform.localRotation;
+            frame.localScale = closedVisual.transform.localScale;
+            var box = doorway.AddComponent<BoxCollider2D>();
+            box.isTrigger = true;
+            if (closedVisual.TryGetComponent(out BoxCollider2D closedBox))
+                box.offset = closedBox.offset;
+            return box;
         }
 
         public void SetWidth(int tiles)
@@ -95,6 +175,8 @@ namespace OsrDungeon
             var size = new Vector2(widthInTiles * tileSize, tileSize);
             Resize(closedVisual, size);
             Resize(openVisual, size);
+            if (Doorway != null)
+                Doorway.size = size;
         }
 
         private static void Resize(GameObject visual, Vector2 size)

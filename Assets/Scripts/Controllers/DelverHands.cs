@@ -16,6 +16,7 @@ namespace OsrDungeon
         [SerializeField] private PressurePlateTrap trap;
         [SerializeField] private ExpeditionHud hud;
         [SerializeField] private PoleContactFeedback poleFeedback;
+        [SerializeField] private PointerReticle reticle;
         [SerializeField, Min(0.1f)] private float pickupRange = 0.85f;
         [SerializeField, Min(0.1f)] private float oneHandedPoleRange = 1.45f;
         [Tooltip("Two-handed reach used when no pressure plate trap is assigned.")]
@@ -30,6 +31,9 @@ namespace OsrDungeon
         private string lanternBinding;
         private string probeBinding;
         private string interactBinding;
+        private string pointerInteract;
+        private string pointerLantern;
+        private string pointerProbe;
         private string feedback;
         private double feedbackUntil;
 
@@ -49,7 +53,11 @@ namespace OsrDungeon
             probeAction = actions.FindAction("Player/Probe", throwIfNotFound: true).Clone();
             lanternBinding = ReadBindings(lanternAction);
             probeBinding = ReadBindings(probeAction);
-            interactBinding = ReadBindings(actions.FindAction("Player/Interact", throwIfNotFound: true));
+            InputAction interact = actions.FindAction("Player/Interact", throwIfNotFound: true);
+            interactBinding = ReadBindings(interact);
+            pointerInteract = ReadBindings(interact, "Keyboard&Mouse");
+            pointerLantern = ReadBindings(lanternAction, "Keyboard&Mouse");
+            pointerProbe = ReadBindings(probeAction, "Keyboard&Mouse");
         }
 
         private void OnEnable()
@@ -88,6 +96,29 @@ namespace OsrDungeon
 
             string hint = Time.timeAsDouble < feedbackUntil ? feedback : GetHint();
             hud.Show(HoldsLantern, HoldsPole, hint);
+            if (aim.HasPointer)
+                OfferPointerHints();
+        }
+
+        /// <summary>Tells the reticle what the hands can do with the item under the pointer.</summary>
+        private void OfferPointerHints()
+        {
+            Vector2 pointer = aim.PointerWorld;
+            if (!HoldsPole && loosePole.activeInHierarchy && poleOnFloor.bounds.Contains(new Vector3(pointer.x, pointer.y, poleOnFloor.bounds.center.z)))
+            {
+                bool reach = CanPickUpPole();
+                reticle.Offer(reach ? $"{pointerInteract}  Pick up the pole" : "Ten-foot pole\nToo far to reach",
+                    reach, PointerReticle.PriorityTarget);
+            }
+            else if (!HoldsLantern && ((Vector2)lantern.position - pointer).sqrMagnitude < 0.3f * 0.3f)
+            {
+                bool reach = aim.CanReach(lantern.position, pickupRange);
+                reticle.Offer(reach ? $"{pointerLantern}  Pick up the lantern" : "Lantern\nToo far to reach",
+                    reach, PointerReticle.PriorityTarget);
+            }
+
+            if (HoldsPole)
+                reticle.Offer($"{pointerProbe}  Probe with the pole", true, PointerReticle.PriorityAmbient);
         }
 
         public bool TryPickUpPole(bool requireAim)
@@ -211,9 +242,12 @@ namespace OsrDungeon
             return aim.CanReach(loosePole.transform.position, pickupRange);
         }
 
-        private static string ReadBindings(InputAction action)
+        private static string ReadBindings(InputAction action, string group = null)
         {
-            return action.GetBindingDisplayString(InputBinding.DisplayStringOptions.DontIncludeInteractions)
+            string display = group == null
+                ? action.GetBindingDisplayString(InputBinding.DisplayStringOptions.DontIncludeInteractions)
+                : action.GetBindingDisplayString(InputBinding.MaskByGroup(group), InputBinding.DisplayStringOptions.DontIncludeInteractions);
+            return display
                 .Replace("Left Button", "LMB")
                 .Replace("Right Button", "RMB")
                 .Replace(" | ", " / ");
