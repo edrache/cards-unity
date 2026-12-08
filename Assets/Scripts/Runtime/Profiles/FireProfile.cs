@@ -34,6 +34,12 @@ namespace OsrDungeon
         [SerializeField] private Sprite[] flameFrames = new Sprite[0];
         [SerializeField, Min(1f)] private float flameFps = 8f;
         [SerializeField, Range(0.3f, 3f)] private float flameScale = 1f;
+        [Tooltip("Seconds before a cell burns out during which its flame and light shrink, so a dying fire shows it.")]
+        [SerializeField, Min(0f)] private float dyingSeconds = 2.5f;
+        [Tooltip("Flame scale (fraction of full) just before it goes out.")]
+        [SerializeField, Range(0f, 1f)] private float dyingFlameScale = 0.2f;
+        [Tooltip("Ground sprite covering one burning cell beneath the upright flame.")]
+        [SerializeField] private Sprite burningGround;
         [SerializeField] private Sprite scorch;
         [Tooltip("Unlit sprite material, so flames show in the dark.")]
         [SerializeField] private Material flameMaterial;
@@ -48,6 +54,8 @@ namespace OsrDungeon
         [SerializeField] private AudioClip burningLoop;
         [Tooltip("Burning cells at which the crackle loop reaches full volume.")]
         [SerializeField, Min(1)] private int loopFullAtCells = 12;
+        [Tooltip("Played where the last flame of a fire goes out (a burnt cell with no burning neighbour).")]
+        [SerializeField] private AudioClip[] burnoutSounds = new AudioClip[0];
         [SerializeField] private AudioClip[] delverOnFireSounds = new AudioClip[0];
         [Tooltip("Mixer group the sounds play through (OSR > Build Audio Mixer assigns it).")]
         [SerializeField] private AudioMixerGroup mixerGroup;
@@ -64,6 +72,9 @@ namespace OsrDungeon
         public Sprite[] FlameFrames => flameFrames;
         public float FlameFps => flameFps;
         public float FlameScale => flameScale;
+        public float DyingSeconds => dyingSeconds;
+        public float DyingFlameScale => dyingFlameScale;
+        public Sprite BurningGround => burningGround;
         public Sprite Scorch => scorch;
         public Material FlameMaterial => flameMaterial;
         public Color LightColor => lightColor;
@@ -72,6 +83,7 @@ namespace OsrDungeon
         public AudioClip[] IgniteSounds => igniteSounds;
         public AudioClip BurningLoop => burningLoop;
         public int LoopFullAtCells => loopFullAtCells;
+        public AudioClip[] BurnoutSounds => burnoutSounds;
         public AudioClip[] DelverOnFireSounds => delverOnFireSounds;
         public AudioMixerGroup MixerGroup => mixerGroup;
     }

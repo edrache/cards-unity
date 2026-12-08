@@ -35,6 +35,9 @@ MonoBehaviour:
   - {fileID: 21300000, guid: f75af2d494874854b86f183bdebc762f, type: 3}
   flameFps: 8
   flameScale: 1
+  dyingSeconds: 2.5
+  dyingFlameScale: 0.2
+  burningGround: {fileID: 21300000, guid: c424cd81ea084982a82240a61f9de763, type: 3}
   scorch: {fileID: 21300000, guid: 662486f0dc2ae41468ac239ecf4a2f94, type: 3}
   flameMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
   lightColor: {r: 1, g: 0.6, b: 0.25, a: 1}
@@ -45,6 +48,9 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 51b6ccaf8687847679d084677c8936fb, type: 3}
   burningLoop: {fileID: 8300000, guid: 649dfb0b8c377481dac94139727d272c, type: 3}
   loopFullAtCells: 12
+  burnoutSounds:
+  - {fileID: 8300000, guid: 0ffb8885c4c24d7f86fbcf29e49cf326, type: 3}
+  - {fileID: 8300000, guid: 8cb501bce7714056b5ca9f89f0384a44, type: 3}
   delverOnFireSounds:
   - {fileID: 8300000, guid: 5752c48c996e84fbbb271abea19db2e6, type: 3}
   mixerGroup: {fileID: 3867192474235516165, guid: 6d4a589949f6f4f5cba5183da0f14633, type: 2}

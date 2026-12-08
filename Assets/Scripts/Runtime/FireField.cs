@@ -9,8 +9,10 @@ namespace OsrDungeon
     /// <summary>
     /// Owns the scene's <see cref="FireGrid"/> and shows it. Oil patches and oil prints put fuel into 0.5-unit
     /// cells (the Gym's tiles); anything with a flame calls <see cref="TryIgnite"/>. Burning cells get an unlit
-    /// flame, a shared light per 2×2 block and a crackle loop; burnt cells keep a scorch mark, lose their oil
-    /// prints, and an oil patch whose every cell has burned stops soaking feet.
+    /// flame above a ground sprite, a shared light per 2×2 block and a crackle loop. In its last
+    /// <see cref="FireProfile.DyingSeconds"/> a cell's flame, light and share of the crackle shrink; where the last
+    /// flame dies a burnout sound plays. Burnt cells keep a scorch mark, lose their oil prints, and an oil patch
+    /// whose every cell has burned stops soaking feet.
     /// </summary>
     public sealed class FireField : MonoBehaviour
     {
@@ -23,21 +25,35 @@ namespace OsrDungeon
         [SerializeField] private TrackField tracks;
         [Tooltip("Lit sprite material for scorch marks, so they are dark outside the light.")]
         [SerializeField] private Material litMaterial;
-        [Tooltip("Flames draw here; scorch one below. Prints are at -1, characters above 0.")]
+        [Tooltip("Flames draw here; burning ground and scorch one below. Prints are at -1, characters above 0.")]
         [SerializeField] private int sortingOrder;
 
         private readonly List<FireCellChange> changes = new List<FireCellChange>();
         private readonly List<TrackRecord> burntPrints = new List<TrackRecord>();
-        private readonly Dictionary<GridPoint, SpriteRenderer> flames = new Dictionary<GridPoint, SpriteRenderer>();
-        private readonly Stack<SpriteRenderer> sparePool = new Stack<SpriteRenderer>();
+        private readonly Dictionary<GridPoint, FireVisual> flames = new Dictionary<GridPoint, FireVisual>();
+        private readonly Stack<FireVisual> sparePool = new Stack<FireVisual>();
         private readonly Dictionary<GridPoint, SpriteRenderer> scorches = new Dictionary<GridPoint, SpriteRenderer>();
         private readonly List<Light2D> lights = new List<Light2D>();
-        private readonly Dictionary<GridPoint, Vector3> lightBlocks = new Dictionary<GridPoint, Vector3>();
+        private readonly Dictionary<GridPoint, Vector4> lightBlocks = new Dictionary<GridPoint, Vector4>();
         private readonly Dictionary<GridPoint, List<SubstancePatch>> patchesByCell = new Dictionary<GridPoint, List<SubstancePatch>>();
         private readonly Dictionary<SubstancePatch, HashSet<GridPoint>> unburnt = new Dictionary<SubstancePatch, HashSet<GridPoint>>();
         private FireGrid grid;
         private AudioSource loop;
         private double lastIgniteSound = double.NegativeInfinity;
+        private double lastBurnoutSound = double.NegativeInfinity;
+
+        private sealed class FireVisual
+        {
+            public FireVisual(SpriteRenderer flame, SpriteRenderer ground)
+            {
+                Flame = flame;
+                Ground = ground;
+            }
+
+            public SpriteRenderer Flame { get; }
+            public SpriteRenderer Ground { get; }
+            public float BaseScale { get; set; }
+        }
 
         public static GridPoint CellOf(Vector2 world) =>
             new GridPoint(Mathf.FloorToInt(world.x / CellSize), Mathf.FloorToInt(world.y / CellSize));
@@ -142,6 +158,11 @@ namespace OsrDungeon
                     case FireCellState.Burnt:
                         HideFlame(change.Cell);
                         BurnCell(change.Cell);
+                        if (!HasBurningNeighbour(change.Cell) && now - lastBurnoutSound > 0.3)
+                        {
+                            lastBurnoutSound = now;
+                            SoundEffects.PlayRandom(this, profile.BurnoutSounds, profile.MixerGroup);
+                        }
                         break;
                     default:
                         HideFlame(change.Cell);
@@ -149,9 +170,25 @@ namespace OsrDungeon
                 }
             }
 
-            AnimateFlames((float)now);
-            UpdateLights((float)now);
-            UpdateLoop();
+            AnimateFlames(now);
+            UpdateLights(now);
+            UpdateLoop(now);
+        }
+
+        /// <summary>0..1: how big the fire in a cell still is (shrinks over its last seconds of fuel).</summary>
+        private float StrengthOf(GridPoint cell, double now) =>
+            Grid.FlameStrengthAt(cell, now, profile.DyingSeconds);
+
+        private bool HasBurningNeighbour(GridPoint cell)
+        {
+            for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+            {
+                if ((x != 0 || y != 0) && Grid.IsBurning(new GridPoint(cell.X + x, cell.Y + y)))
+                    return true;
+            }
+
+            return false;
         }
 
         private void BurnCell(GridPoint cell)
@@ -179,26 +216,42 @@ namespace OsrDungeon
             if (flames.ContainsKey(cell))
                 return;
 
-            SpriteRenderer flame = sparePool.Count > 0 ? sparePool.Pop() : NewRenderer("Flame", profile.FlameMaterial, sortingOrder);
+            FireVisual visual = sparePool.Count > 0 ? sparePool.Pop() : new FireVisual(
+                NewRenderer("Flame", profile.FlameMaterial, sortingOrder),
+                NewRenderer("Burning Ground", profile.FlameMaterial, sortingOrder - 1));
+            SpriteRenderer flame = visual.Flame;
             int seed = cell.GetHashCode();
             var random = new System.Random(seed);
             Vector2 centre = CentreOf(cell);
             // Flames stand on the bottom of their cell, nudged so a pool does not look like a grid.
             flame.transform.position = new Vector3(centre.x + (float)(random.NextDouble() - 0.5) * 0.15f,
                 centre.y - CellSize * 0.4f + (float)random.NextDouble() * 0.1f, 0f);
-            flame.transform.localScale = Vector3.one * profile.FlameScale * (0.85f + (float)random.NextDouble() * 0.3f);
+            // Sprites pivot at the bottom, so a shrinking flame stays on the floor.
+            visual.BaseScale = profile.FlameScale * (0.85f + (float)random.NextDouble() * 0.3f);
+            flame.transform.localScale = Vector3.one * visual.BaseScale;
             flame.enabled = true;
-            flames[cell] = flame;
+
+            SpriteRenderer ground = visual.Ground;
+            ground.sprite = profile.BurningGround;
+            ground.enabled = ground.sprite != null;
+            if (ground.enabled)
+            {
+                Vector3 spriteSize = ground.sprite.bounds.size;
+                ground.transform.position = centre;
+                ground.transform.localScale = new Vector3(CellSize / spriteSize.x, CellSize / spriteSize.y, 1f);
+            }
+
+            flames[cell] = visual;
         }
 
         private void HideFlame(GridPoint cell)
         {
-            if (!flames.TryGetValue(cell, out SpriteRenderer flame))
+            if (!flames.Remove(cell, out FireVisual visual))
                 return;
 
-            flame.enabled = false;
-            flames.Remove(cell);
-            sparePool.Push(flame);
+            visual.Flame.enabled = false;
+            visual.Ground.enabled = false;
+            sparePool.Push(visual);
         }
 
         private void ShowScorch(GridPoint cell)
@@ -216,40 +269,53 @@ namespace OsrDungeon
             scorches[cell] = scorch;
         }
 
-        private void AnimateFlames(float now)
+        private void AnimateFlames(double now)
         {
             Sprite[] frames = profile.FlameFrames;
-            if (frames == null || frames.Length == 0)
-                return;
-
-            foreach (KeyValuePair<GridPoint, SpriteRenderer> pair in flames)
+            bool animate = frames != null && frames.Length > 0;
+            foreach (KeyValuePair<GridPoint, FireVisual> pair in flames)
             {
+                FireVisual visual = pair.Value;
+                float strength = StrengthOf(pair.Key, now);
+                float size = Mathf.Lerp(profile.DyingFlameScale, 1f, strength);
+                visual.Flame.transform.localScale = Vector3.one * (visual.BaseScale * size);
+                if (visual.Ground.enabled)
+                    visual.Ground.color = new Color(1f, 1f, 1f, Mathf.Lerp(0.35f, 0.8f, strength));
+                if (!animate)
+                    continue;
+
                 int offset = pair.Key.GetHashCode() & 0xff;
-                pair.Value.sprite = frames[(int)(now * profile.FlameFps + offset) % frames.Length];
+                visual.Flame.sprite = frames[(int)(now * profile.FlameFps + offset) % frames.Length];
             }
         }
 
-        private void UpdateLights(float now)
+        private void UpdateLights(double now)
         {
+            // Per block: summed centres (x, y), cell count (z) and the strongest flame (w).
             lightBlocks.Clear();
             foreach (GridPoint cell in Grid.BurningCells)
             {
                 var block = new GridPoint(Mathf.FloorToInt(cell.X / 2f), Mathf.FloorToInt(cell.Y / 2f));
                 Vector2 centre = CentreOf(cell);
-                lightBlocks.TryGetValue(block, out Vector3 sum);
-                lightBlocks[block] = sum + new Vector3(centre.x, centre.y, 1f);
+                lightBlocks.TryGetValue(block, out Vector4 sum);
+                lightBlocks[block] = new Vector4(sum.x + centre.x, sum.y + centre.y, sum.z + 1f,
+                    Mathf.Max(sum.w, StrengthOf(cell, now)));
             }
 
             int used = 0;
-            foreach (KeyValuePair<GridPoint, Vector3> pair in lightBlocks)
+            foreach (KeyValuePair<GridPoint, Vector4> pair in lightBlocks)
             {
                 Light2D light = used < lights.Count ? lights[used] : NewLight();
-                Vector3 sum = pair.Value;
+                Vector4 sum = pair.Value;
+                float strength = sum.w;
                 light.transform.position = new Vector3(sum.x / sum.z, sum.y / sum.z, 0f);
-                float flicker = 0.9f + 0.2f * Mathf.PerlinNoise(now * 6f, pair.Key.X * 1.7f + pair.Key.Y * 3.1f);
-                light.intensity = profile.LightIntensity * flicker;
+                // A dying fire flickers harder as well as dimming.
+                float flickerDepth = Mathf.Lerp(0.6f, 0.2f, strength);
+                float noise = Mathf.PerlinNoise((float)now * Mathf.Lerp(12f, 6f, strength), pair.Key.X * 1.7f + pair.Key.Y * 3.1f);
+                float flicker = 1f - flickerDepth * 0.5f + flickerDepth * noise;
+                light.intensity = profile.LightIntensity * flicker * Mathf.Lerp(0.15f, 1f, strength);
                 light.color = profile.LightColor;
-                light.pointLightOuterRadius = profile.LightRadius;
+                light.pointLightOuterRadius = profile.LightRadius * Mathf.Lerp(0.4f, 1f, strength);
                 light.enabled = true;
                 used++;
             }
@@ -258,9 +324,12 @@ namespace OsrDungeon
                 lights[i].enabled = false;
         }
 
-        private void UpdateLoop()
+        private void UpdateLoop(double now)
         {
             int burning = flames.Count;
+            float loudness = 0f;
+            foreach (GridPoint cell in flames.Keys)
+                loudness += StrengthOf(cell, now);
             if (profile.BurningLoop == null)
                 return;
 
@@ -274,7 +343,8 @@ namespace OsrDungeon
                 loop.outputAudioMixerGroup = profile.MixerGroup;
             }
 
-            loop.volume = Mathf.Clamp01((float)burning / profile.LoopFullAtCells);
+            // Dying cells count for less, so the crackle fades out with the flames.
+            loop.volume = Mathf.Clamp01(loudness / profile.LoopFullAtCells);
             if (burning > 0 && !loop.isPlaying)
                 loop.Play();
             else if (burning == 0 && loop.isPlaying)

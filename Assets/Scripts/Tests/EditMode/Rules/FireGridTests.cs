@@ -46,6 +46,50 @@ namespace OsrDungeon.Rules.Tests
         }
 
         [Test]
+        public void SecondsLeft_CountsDownAndGrowsWithAddedFuel()
+        {
+            FireGrid grid = Grid();
+            grid.AddFuel(P(0, 0), 4);
+            Assert.That(grid.SecondsLeft(P(0, 0), 0), Is.EqualTo(0));
+
+            grid.Ignite(P(0, 0), 0);
+            Assert.That(grid.SecondsLeft(P(0, 0), 1), Is.EqualTo(3).Within(1e-9));
+
+            grid.AddFuel(P(0, 0), 2);
+            Assert.That(grid.SecondsLeft(P(0, 0), 1), Is.EqualTo(5).Within(1e-9));
+
+            grid.Advance(7);
+            Assert.That(grid.SecondsLeft(P(0, 0), 7), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void FlameStrength_FullUntilDyingWindowThenShrinks()
+        {
+            Assert.That(FireGrid.FlameStrength(10, 2), Is.EqualTo(1f));
+            Assert.That(FireGrid.FlameStrength(2, 2), Is.EqualTo(1f));
+            Assert.That(FireGrid.FlameStrength(1, 2), Is.EqualTo(0.5f).Within(1e-6));
+            Assert.That(FireGrid.FlameStrength(0, 2), Is.EqualTo(0f));
+            Assert.That(FireGrid.FlameStrength(1, 0), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void FlameStrengthAt_ShortFireStillFlaresBeforeShrinking()
+        {
+            FireGrid grid = Grid();
+            grid.AddFuel(P(0, 0), 8);
+            grid.AddFuel(P(5, 5), 0.6);
+            grid.Ignite(P(0, 0), 0);
+            grid.Ignite(P(5, 5), 0);
+
+            Assert.That(grid.FlameStrengthAt(P(0, 0), 5, 2), Is.EqualTo(1f));
+            Assert.That(grid.FlameStrengthAt(P(0, 0), 7, 2), Is.EqualTo(0.5f).Within(1e-6));
+            // Half of a 0.6 s burn is the dying window: full at 0.3 s, half at 0.45 s.
+            Assert.That(grid.FlameStrengthAt(P(5, 5), 0.3, 2), Is.EqualTo(1f).Within(1e-6));
+            Assert.That(grid.FlameStrengthAt(P(5, 5), 0.45, 2), Is.EqualTo(0.5f).Within(1e-6));
+            Assert.That(grid.FlameStrengthAt(P(9, 9), 0, 2), Is.EqualTo(0f));
+        }
+
+        [Test]
         public void Line_SpreadsInNTimesDelay()
         {
             FireGrid grid = Grid();

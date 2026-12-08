@@ -132,6 +132,41 @@ namespace OsrDungeon
             return found.Fuel;
         }
 
+        /// <summary>
+        /// Seconds until a burning cell burns out at <paramref name="now"/> (fuel added later extends it);
+        /// 0 for a cell that is not burning.
+        /// </summary>
+        public double SecondsLeft(GridPoint cell, double now)
+        {
+            if (!cells.TryGetValue(cell, out Cell found) || found.State != FireCellState.Burning)
+                return 0;
+            return Math.Max(0, found.BurnoutAt - now);
+        }
+
+        /// <summary>
+        /// How big the flame in a cell looks at <paramref name="now"/>, 0..1 (0 when not burning). It shrinks over
+        /// the last <paramref name="dyingSeconds"/> of its fuel, but over at most the second half of its burn, so a
+        /// short-lived fire (a faint print) still flares up before it dies.
+        /// </summary>
+        public float FlameStrengthAt(GridPoint cell, double now, double dyingSeconds)
+        {
+            if (!cells.TryGetValue(cell, out Cell found) || found.State != FireCellState.Burning)
+                return 0f;
+            double window = Math.Min(dyingSeconds, (found.BurnoutAt - found.IgnitedAt) * 0.5);
+            return FlameStrength(found.BurnoutAt - now, window);
+        }
+
+        /// <summary>
+        /// How big a flame looks, 0..1: full until the last <paramref name="dyingSeconds"/> of its fuel, then
+        /// shrinking linearly to 0 at burnout, so a dying fire is visibly small.
+        /// </summary>
+        public static float FlameStrength(double secondsLeft, double dyingSeconds)
+        {
+            if (dyingSeconds <= 0)
+                return secondsLeft > 0 ? 1f : 0f;
+            return (float)Math.Min(1, Math.Max(0, secondsLeft / dyingSeconds));
+        }
+
         public void AddFuel(GridPoint cell, double amount)
         {
             if (amount <= 0)
