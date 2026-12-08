@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9dbd85c68ee7045dbb9a961313391120, type: 3}
+  m_Name: Lock_Steel
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.LockProfile
+  displayName: Steel
+  tumblers:
+  - earliestConfirm: 0.6
+    latestConfirm: 0.9
+    cueDuration: 1.3
+  - earliestConfirm: 0.5
+    latestConfirm: 0.78
+    cueDuration: 1.15
+  - earliestConfirm: 0.45
+    latestConfirm: 0.7
+    cueDuration: 1.05
+  - earliestConfirm: 0.4
+    latestConfirm: 0.6
+    cueDuration: 0.95
+  keyOpenDuration: 0.6
+  plateColor: {r: 0.6666667, g: 0.8039216, b: 0.9411765, a: 1}

@@ -108,13 +108,20 @@ namespace OsrDungeon
                 box.size = size;
         }
 
+#if UNITY_EDITOR
         private void OnValidate()
         {
-            if (closedVisual == null || Application.isPlaying)
+            // Renderer and collider changes send messages, which Unity forbids inside OnValidate.
+            UnityEditor.EditorApplication.delayCall -= PreviewInEditor;
+            UnityEditor.EditorApplication.delayCall += PreviewInEditor;
+        }
+
+        /// <summary>Edit-time preview of width and lock plate; at runtime Awake and ApplyState drive them.</summary>
+        private void PreviewInEditor()
+        {
+            if (this == null || closedVisual == null || Application.isPlaying)
                 return;
 
-            // Edit-time preview only. SetActive is not allowed in OnValidate, so toggle the renderer;
-            // at runtime ApplyState drives the plate's GameObject.
             ApplyWidth();
             if (lockPlate != null)
             {
@@ -123,5 +130,6 @@ namespace OsrDungeon
                     lockPlate.color = lockProfile.PlateColor;
             }
         }
+#endif
     }
 }
