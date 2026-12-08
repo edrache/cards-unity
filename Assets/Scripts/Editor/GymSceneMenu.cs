@@ -182,9 +182,11 @@ namespace OsrDungeon.EditorTools
 
             Tripwire tripwire = BuildTripwireStation(context, floor);
 
+            BuildTracksStation(context, floor, player);
+
             // Free bay for the next element, at the east end of the aisle.
-            AddRect(floor, 63, 14, 76, 21);
-            context.Label("NEXT ELEMENT", Tiles(70, 20.6f));
+            AddRect(floor, 98, 14, 111, 21);
+            context.Label("NEXT ELEMENT", Tiles(105, 20.6f));
 
             PaintTiles(grid, floor);
 
@@ -345,6 +347,80 @@ namespace OsrDungeon.EditorTools
             return tripwire;
         }
 
+        /// <summary>
+        /// Substance tracks: one patch of each substance in a row along the aisle, open floor beyond them to walk
+        /// trails on. Substance assets are created with the design's starting values only if missing, so tuning
+        /// done in the Inspector survives a rebuild.
+        /// </summary>
+        private static void BuildTracksStation(Context context, HashSet<Vector2Int> floor, GameObject player)
+        {
+            AddRect(floor, 63, 14, 97, 21);
+            context.Label("TRACKS\nstep in, walk on", Tiles(80, 20.6f));
+
+            SubstanceDefinition[] substances =
+            {
+                EnsureSubstance(SubstanceKind.Water, new Color(0.35f, 0.45f, 0.55f, 0.45f), 6, 20f, 45f),
+                EnsureSubstance(SubstanceKind.Blood, new Color(0.45f, 0.05f, 0.05f, 0.9f), 14, 120f, 900f),
+                EnsureSubstance(SubstanceKind.Chalk, new Color(0.92f, 0.9f, 0.84f, 0.85f), 10, 300f, 600f),
+                EnsureSubstance(SubstanceKind.Oil, new Color(0.08f, 0.07f, 0.06f, 0.9f), 20, 300f, 1200f),
+                EnsureSubstance(SubstanceKind.Mud, new Color(0.35f, 0.24f, 0.14f, 0.9f), 12, 180f, 900f)
+            };
+
+            // Floor tiles draw at -3 and the delver from 5 up; patches sit just above the floor, prints above them.
+            for (int n = 0; n < substances.Length; n++)
+            {
+                SubstanceDefinition substance = substances[n];
+                SubstanceProfile profile = substance.Profile;
+                Vector2 at = Tiles(67 + 7 * n, 16f);
+                var patchObject = context.Child($"{substance.Kind} Patch", at).gameObject;
+                SpriteRenderer sprite = context.AddSprite("Patch", context.Patch, patchObject.transform, Vector2.zero, (n % 2) * 180f, 2.4f);
+                sprite.color = substance.Color;
+                sprite.sortingOrder = -2;
+                var trigger = patchObject.AddComponent<BoxCollider2D>();
+                trigger.isTrigger = true;
+                trigger.size = new Vector2(0.9f, 0.68f);
+                var patch = patchObject.AddComponent<SubstancePatch>();
+                Set(patch, "definition", substance);
+                Set(patch, "sprite", sprite);
+                context.Label($"{substance.Kind}\n{profile.StepsOnFeet} steps / {profile.SecondsOnFeet:0} s\nprints {profile.PrintLifetime:0} s",
+                    Tiles(67 + 7 * n, 18.4f));
+            }
+
+            var field = context.Child("Track Field", Vector2.zero).gameObject.AddComponent<TrackField>();
+            Set(field, "printSprite", context.BootPrint);
+            Set(field, "smearSprite", context.Smear);
+            Set(field, "material", context.LitMaterial);
+            SetArray(field, "substances", substances);
+            var config = new SerializedObject(field);
+            config.FindProperty("sortingOrder").intValue = -1;
+            config.ApplyModifiedPropertiesWithoutUndo();
+
+            var maker = player.GetComponent<TrackMaker>();
+            if (maker == null)
+                maker = player.AddComponent<TrackMaker>();
+            Set(maker, "field", field);
+            var aim = player.GetComponent<DelverAim>();
+            if (aim != null)
+                Set(maker, "facing", new SerializedObject(aim).FindProperty("rig").objectReferenceValue);
+        }
+
+        private static SubstanceDefinition EnsureSubstance(SubstanceKind kind, Color color, int steps, float seconds, float lifetime)
+        {
+            string folder = ArtPath + "Substances";
+            string path = $"{folder}/{kind}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<SubstanceDefinition>(path);
+            if (existing != null)
+                return existing;
+
+            if (!AssetDatabase.IsValidFolder(folder))
+                AssetDatabase.CreateFolder(ArtPath.TrimEnd('/'), "Substances");
+            var created = ScriptableObject.CreateInstance<SubstanceDefinition>();
+            created.Configure(kind, color, steps, seconds, lifetime);
+            AssetDatabase.CreateAsset(created, path);
+            AssetDatabase.SaveAssets();
+            return created;
+        }
+
         /// <summary>Makes the delver a bolt target that a hit knocks down.</summary>
         private static void WireBoltTarget(GameObject player, DelverHands hands)
         {
@@ -486,6 +562,9 @@ namespace OsrDungeon.EditorTools
                 WireIntact = LoadSprite(ArtPath + "Tripwire/WireIntact.png");
                 WireCut = LoadSprite(ArtPath + "Tripwire/WireCut.png");
                 Bolt = LoadSprite(ArtPath + "Tripwire/Bolt.png");
+                BootPrint = LoadSprite(ArtPath + "Tracks/BootPrint.png");
+                Smear = LoadSprite(ArtPath + "Tracks/Smear.png");
+                Patch = LoadSprite(ArtPath + "Tracks/Patch.png");
                 Rubble = AssetDatabase.LoadAllAssetsAtPath(ArtPath + "Tiles/OSRDungeonTileset.png")
                     .OfType<Sprite>().FirstOrDefault(sprite => sprite.name == "MasonryEnd_1");
             }
@@ -498,6 +577,9 @@ namespace OsrDungeon.EditorTools
             public Sprite WireIntact { get; }
             public Sprite WireCut { get; }
             public Sprite Bolt { get; }
+            public Sprite BootPrint { get; }
+            public Sprite Smear { get; }
+            public Sprite Patch { get; }
 
             public Transform Child(string name, Vector2 position, Transform parent = null)
             {

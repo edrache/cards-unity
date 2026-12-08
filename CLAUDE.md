@@ -29,6 +29,7 @@ All gameplay scripts are in namespace `OsrDungeon`, are `sealed` MonoBehaviours,
 - `Controllers/DelverHands` — two-hand state (lantern in left hand, ten-foot pole in right), dropping/picking the lantern, probing the pressure plate via `Physics2D.Linecast`; drives `ExpeditionHud` hints.
 - `Runtime/TimedDoor`, `Runtime/PressurePlateTrap` — world objects with small explicit state (`TimingResult`, `TrapState`) that toggle GameObjects.
 - `Runtime/ExpeditionLight` — URP `Light2D` that burns down over real time and drives the light bar.
+- Substance tracks — `Runtime/SubstancePatch` (trigger patch referencing a `SubstanceDefinition` asset in `Assets/OSRPrototype/Substances/`) soaks the feet of any `Controllers/TrackMaker`, which leaves one print per stride facing its `facing` transform (the aim rig), not the direction of travel. `Runtime/TrackField` owns the scene's print records and draws them as pooled lit sprites (visible only in light). The rules are pure: `Rules/FootLoad` (load wears off by steps and by time) and `Rules/TrackLog` (fading, expiry, cap, `Near` query for future AI). Spec: `docs/superpowers/specs/2026-12-08-substance-tracks-design.md`.
 - `UI/*` — legacy UGUI (`UnityEngine.UI.Text`); `DoorTimingDial` is a custom `MaskableGraphic` that builds its own mesh.
 
 Input: the new Input System via `Assets/InputSystem_Actions.inputactions` (`Player/Move`, `Player/Interact`, `Player/Lantern`, `Player/Probe`). Scripts `Clone()` the actions they read and own their Enable/Disable/Dispose lifecycle; prompts are built from `GetBindingDisplayString`. Rewired is installed but not used by gameplay code.
@@ -37,7 +38,7 @@ Time: gameplay uses `Time.timeAsDouble`; there is no pause or custom world clock
 
 ## Gym (test scene)
 
-`Assets/Scenes/Gym.unity` is a large test hall with one station per game element (start with lantern and pole, doors and locks with keys, pressure plate, trapdoors A/B with pits and rubble climbs, a free bay). It is built by `Editor/GymSceneMenu`: **OSR → Open Gym** creates it from a copy of `OSRPrototype` the first time; **OSR → Rebuild Gym Stations** rebuilds the tiles, everything under the `Gym` root and the scene wiring from code. Layout coordinates there are tilemap tiles (0.5 world units).
+`Assets/Scenes/Gym.unity` is a large test hall with one station per game element (start with lantern and pole, doors and locks with keys, pressure plate, trapdoors A/B with pits and rubble climbs, tripwire, substance tracks with one patch per substance, a free bay). It is built by `Editor/GymSceneMenu`: **OSR → Open Gym** creates it from a copy of `OSRPrototype` the first time; **OSR → Rebuild Gym Stations** rebuilds the tiles, everything under the `Gym` root and the scene wiring from code. Layout coordinates there are tilemap tiles (0.5 world units).
 
 **Every new game element gets a station in the Gym** in the same change that adds it: add a `Build…Station` method to `GymSceneMenu`, wire its references there, and rebuild. Do not hand-edit objects under `Gym` (a rebuild discards them).
 
