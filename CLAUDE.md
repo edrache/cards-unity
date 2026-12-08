@@ -34,6 +34,12 @@ Input: the new Input System via `Assets/InputSystem_Actions.inputactions` (`Play
 
 Time: gameplay uses `Time.timeAsDouble`; there is no pause or custom world clock yet.
 
+## Gym (test scene)
+
+`Assets/Scenes/Gym.unity` is a large test hall with one station per game element (start with lantern and pole, doors and locks with keys, pressure plate, trapdoors A/B with pits and rubble climbs, a free bay). It is built by `Editor/GymSceneMenu`: **OSR → Open Gym** creates it from a copy of `OSRPrototype` the first time; **OSR → Rebuild Gym Stations** rebuilds the tiles, everything under the `Gym` root and the scene wiring from code. Layout coordinates there are tilemap tiles (0.5 world units).
+
+**Every new game element gets a station in the Gym** in the same change that adds it: add a `Build…Station` method to `GymSceneMenu`, wire its references there, and rebuild. Do not hand-edit objects under `Gym` (a rebuild discards them).
+
 ## Dungeon Generation
 
 `Assets/Scripts/Generation/` (asmdef `OsrDungeon.Generation`, `noEngineReferences: true`) is pure C# — no UnityEngine types, own `GridPoint` and `SeededRandom` (SplitMix64) so the same seed + settings + generator `Version` give identical layouts. Bump `DungeonGenerator.Version` / `MegaDungeonGenerator.Version` when a change alters output for existing seeds.

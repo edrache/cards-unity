@@ -1,0 +1,481 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.Tilemaps;
+using UnityEngine.UI;
+
+namespace OsrDungeon.EditorTools
+{
+    /// <summary>
+    /// Builds the Gym: one large hall with a station for every game element, for testing. The scene starts as
+    /// a copy of the prototype (delver, camera, HUD, lighting); everything under the "Gym" root, the tiles and
+    /// the kept prototype props are rebuilt from code, so every new element gets a station here.
+    /// Layout units are tilemap tiles (0.5 world units; a door cell is 2×2 tiles).
+    /// </summary>
+    public static class GymSceneMenu
+    {
+        private const string SourcePath = "Assets/Scenes/OSRPrototype.unity";
+        private const string ScenePath = "Assets/Scenes/Gym.unity";
+        private const string ArtPath = "Assets/OSRPrototype/";
+        private const string GymRootName = "Gym";
+        private const float Tile = 0.5f;
+
+        private static readonly string[] KeptRoots = { "Dungeon Camera", "Prototype HUD", "Black Ambient", "Delver", "Dungeon", "Event System" };
+        private static readonly string[] KeptDungeonChildren =
+        {
+            "Dungeon Grid", "Pole Contact Feedback", "Loose Ten-foot Pole", "Pressure Plate", "Dropped Grate", "Recessed Grate Track"
+        };
+
+        private static readonly string[] DoorPrefabs =
+        {
+            "Doors/Door_Open.prefab", "Doors/Door_Closed.prefab", "Doors/Door_Locked_Brass.prefab",
+            "Doors/Door_Locked_Iron.prefab", "Doors/Door_Locked_Steel.prefab"
+        };
+
+        [MenuItem("OSR/Open Gym")]
+        public static void OpenGym()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return;
+            }
+
+            if (!AssetDatabase.CopyAsset(SourcePath, ScenePath))
+            {
+                Debug.LogError($"Could not copy {SourcePath} to {ScenePath}.");
+                return;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (!StripPrototypeRoom(scene) || !BuildStations(scene))
+                return;
+
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"Created {ScenePath}. Press Play to test; use OSR > Rebuild Gym Stations after adding a station.");
+        }
+
+        [MenuItem("OSR/Rebuild Gym Stations")]
+        public static void RebuildGym()
+        {
+            Scene scene = SceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
+                {
+                    OpenGym();
+                    return;
+                }
+
+                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            if (BuildStations(scene))
+                EditorSceneManager.SaveScene(scene);
+        }
+
+        /// <summary>Removes the prototype room and adds what the gym needs once (fade, fall, camera follow).</summary>
+        private static bool StripPrototypeRoom(Scene scene)
+        {
+            GameObject[] roots = scene.GetRootGameObjects();
+            foreach (GameObject root in roots.Where(root => !KeptRoots.Contains(root.name)))
+                Object.DestroyImmediate(root);
+
+            GameObject dungeon = Root(scene, "Dungeon");
+            GameObject player = Root(scene, "Delver");
+            GameObject camera = Root(scene, "Dungeon Camera");
+            GameObject hud = Root(scene, "Prototype HUD");
+            if (dungeon == null || player == null || camera == null || hud == null)
+            {
+                Debug.LogError("The prototype scene no longer has 'Dungeon', 'Delver', 'Dungeon Camera' and 'Prototype HUD' roots; update GymSceneMenu.");
+                return false;
+            }
+
+            foreach (Transform child in dungeon.transform.Cast<Transform>().ToArray())
+            {
+                if (!KeptDungeonChildren.Contains(child.name))
+                    Object.DestroyImmediate(child.gameObject);
+            }
+
+            // Black overlay behind the HUD, used by DelverFall.
+            var fadeObject = new GameObject("Fall Fade", typeof(RectTransform), typeof(Image));
+            var fadeRect = (RectTransform)fadeObject.transform;
+            fadeRect.SetParent(hud.transform, false);
+            fadeRect.SetAsFirstSibling();
+            fadeRect.anchorMin = Vector2.zero;
+            fadeRect.anchorMax = Vector2.one;
+            fadeRect.offsetMin = Vector2.zero;
+            fadeRect.offsetMax = Vector2.zero;
+            var fade = fadeObject.GetComponent<Image>();
+            fade.color = new Color(0f, 0f, 0f, 0f);
+            fade.raycastTarget = false;
+
+            var fall = player.GetComponent<DelverFall>();
+            if (fall == null)
+                fall = player.AddComponent<DelverFall>();
+            Set(fall, "fade", fade);
+
+            var follow = camera.GetComponent<CameraFollow>();
+            if (follow == null)
+                follow = camera.AddComponent<CameraFollow>();
+            Set(follow, "target", player.transform);
+
+            // Ten minutes of light: the gym is for testing, not for the light budget.
+            var light = Object.FindAnyObjectByType<ExpeditionLight>();
+            if (light != null)
+            {
+                var config = new SerializedObject(light);
+                config.FindProperty("burnDuration").floatValue = 600f;
+                config.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            Set(player.GetComponent<DelverHands>(), "farAlcove", null);
+            EditorSceneManager.MarkSceneDirty(scene);
+            return true;
+        }
+
+        private static bool BuildStations(Scene scene)
+        {
+            GameObject dungeon = Root(scene, "Dungeon");
+            GameObject player = Root(scene, "Delver");
+            var hands = player != null ? player.GetComponent<DelverHands>() : null;
+            var hud = Object.FindAnyObjectByType<PrototypeHud>();
+            Transform grid = dungeon != null ? dungeon.transform.Find("Dungeon Grid") : null;
+            if (hands == null || hud == null || grid == null)
+            {
+                Debug.LogError("Gym scene is missing the Delver, the HUD or the Dungeon Grid; delete Assets/Scenes/Gym.unity and use OSR > Open Gym.");
+                return false;
+            }
+
+            GameObject old = Root(scene, GymRootName);
+            if (old != null)
+                Object.DestroyImmediate(old);
+
+            var gym = new GameObject(GymRootName).transform;
+            SceneManager.MoveGameObjectToScene(gym.gameObject, scene);
+            var context = new Context(gym, dungeon.transform);
+
+            grid.position = new Vector3(0f, 0f, grid.position.z);
+            var floor = new HashSet<Vector2Int>();
+            var trapdoors = new List<Trapdoor>();
+            var climbs = new List<RubbleClimb>();
+
+            // Aisle along the hall; the start is its west end.
+            AddRect(floor, 1, 14, 62, 21);
+            MovePlayer(player, Tiles(3, 18));
+            Place(dungeon.transform.Find("Loose Ten-foot Pole"), Tiles(6, 18));
+            context.Label("START\nlantern and pole", Tiles(4, 20.6f));
+
+            BuildDoorStation(context, floor);
+            BuildPlateStation(context, floor, dungeon.transform);
+            trapdoors.Add(BuildTrapdoorStation(context, floor, climbs, hud, "Trapdoor A (ledge)", passageLeft: 10, passageWidth: 4, lidLeft: 11));
+            trapdoors.Add(BuildTrapdoorStation(context, floor, climbs, hud, "Trapdoor B (full width)", passageLeft: 24, passageWidth: 3, lidLeft: 24));
+
+            // Free bay for the next element.
+            AddRect(floor, 40, 4, 55, 13);
+            context.Label("NEXT ELEMENT", Tiles(48, 14.6f));
+
+            PaintTiles(grid, floor);
+
+            SetArray(hands, "trapdoors", trapdoors);
+            SetArray(player.GetComponent<PrototypePlayer>(), "climbs", climbs);
+            var light = Object.FindAnyObjectByType<ExpeditionLight>();
+            if (light != null)
+                SetArray(light, "drafts", trapdoors);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            return true;
+        }
+
+        private static void BuildDoorStation(Context context, HashSet<Vector2Int> floor)
+        {
+            AddRect(floor, 14, 22, 37, 25);
+            context.Label("DOORS AND LOCKS", Tiles(26, 21.4f));
+            var keyPrefab = AssetDatabase.LoadAssetAtPath<KeyPickup>(ArtPath + "Doors/Key.prefab");
+            for (int n = 0; n < DoorPrefabs.Length; n++)
+            {
+                int left = 15 + n * 5;
+                AddRect(floor, left, 26, left + 1, 27);
+                AddRect(floor, left - 1, 28, left + 2, 31);
+                var prefab = AssetDatabase.LoadAssetAtPath<Door>(ArtPath + DoorPrefabs[n]);
+                if (prefab != null)
+                    context.Instantiate(prefab.gameObject, Tiles(left + 1, 27, prefab.transform.position.z));
+                else
+                    Debug.LogWarning($"Gym: door prefab {DoorPrefabs[n]} not found.");
+
+                if (keyPrefab != null)
+                    context.Instantiate(keyPrefab.gameObject, Tiles(left + 1, 23.5f, keyPrefab.transform.position.z));
+            }
+        }
+
+        private static void BuildPlateStation(Context context, HashSet<Vector2Int> floor, Transform dungeon)
+        {
+            AddRect(floor, 42, 22, 49, 29);
+            AddRect(floor, 50, 25, 61, 27);
+            AddRect(floor, 58, 23, 61, 29);
+            context.Label("PRESSURE PLATE", Tiles(46, 21.4f));
+            Vector2 plate = Tiles(54, 26.5f);
+            Place(dungeon.Find("Pressure Plate"), plate);
+            Place(dungeon.Find("Dropped Grate"), plate + new Vector2(0.71f, 0f));
+            Place(dungeon.Find("Recessed Grate Track"), plate + new Vector2(0.71f, 0f));
+        }
+
+        /// <summary>
+        /// A passage south from the aisle with a 3×3-tile lid across it, and a pit below the hall with rubble
+        /// that climbs out beside the lid. A wider passage leaves a one-tile ledge west of the lid.
+        /// </summary>
+        private static Trapdoor BuildTrapdoorStation(Context context, HashSet<Vector2Int> floor, List<RubbleClimb> climbs,
+            PrototypeHud hud, string name, int passageLeft, int passageWidth, int lidLeft)
+        {
+            int passageRight = passageLeft + passageWidth - 1;
+            AddRect(floor, passageLeft, 2, passageRight, 13);
+            AddRect(floor, passageLeft - 2, 0, passageRight + 2, 1);
+            context.Label(name.ToUpperInvariant(), Tiles(passageLeft + passageWidth * 0.5f, 14.6f));
+
+            // Pit: a dark room below the hall, reachable only by falling.
+            int pitLeft = passageLeft - 2;
+            AddRect(floor, pitLeft, -16, pitLeft + 7, -9);
+            var pit = context.Child($"{name} Pit", Tiles(pitLeft + 4, -12.5f));
+            var landing = context.Child("Pit Landing", Tiles(pitLeft + 4, -12.5f), pit);
+
+            var rubble = context.Child("Rubble Slope", Tiles(pitLeft + 4, -9.6f), pit);
+            for (int n = 0; n < 4; n++)
+                context.AddSprite("Rubble", context.Rubble, rubble, new Vector2(-0.6f + n * 0.4f, (n % 2) * 0.12f), 25f + n * 31f, 0.55f);
+
+            var exit = context.Child($"{name} Exit", Tiles(passageLeft + passageWidth * 0.5f, 10.5f), pit);
+            var climb = rubble.gameObject.AddComponent<RubbleClimb>();
+            Set(climb, "hud", hud);
+            Set(climb, "exitPoint", exit);
+            climbs.Add(climb);
+
+            // Lid: trigger on the trapdoor itself, hinge gap along the edge facing the aisle.
+            Vector2 centre = Tiles(lidLeft + 1.5f, 7.5f);
+            var trapdoorObject = context.Child(name, centre).gameObject;
+            var lid = trapdoorObject.AddComponent<BoxCollider2D>();
+            lid.isTrigger = true;
+            lid.size = new Vector2(3 * Tile, 3 * Tile);
+            var renderer = trapdoorObject.AddComponent<SpriteRenderer>();
+            renderer.sharedMaterial = context.LitMaterial;
+            renderer.sortingOrder = -1;
+
+            var hingeObject = context.Child("Hinge Gap", centre + new Vector2(0f, 0.64f), trapdoorObject.transform);
+            var hinge = hingeObject.gameObject.AddComponent<BoxCollider2D>();
+            hinge.isTrigger = true;
+            hinge.size = new Vector2(3 * Tile, 0.22f);
+            var socket = context.Child("Pole Socket", centre + new Vector2(0f, 0.64f), trapdoorObject.transform);
+
+            var trapdoor = trapdoorObject.AddComponent<Trapdoor>();
+            Set(trapdoor, "lid", lid);
+            Set(trapdoor, "hinge", hinge);
+            Set(trapdoor, "lidRenderer", renderer);
+            Set(trapdoor, "closedSprite", context.LidClosed);
+            Set(trapdoor, "openSprite", context.LidOpen);
+            Set(trapdoor, "poleSocket", socket);
+            Set(trapdoor, "pitLanding", landing);
+            var config = new SerializedObject(trapdoor);
+            config.FindProperty("draftRadius").floatValue = 2f;
+            config.ApplyModifiedPropertiesWithoutUndo();
+            renderer.sprite = context.LidClosed;
+            return trapdoor;
+        }
+
+        private static void PaintTiles(Transform grid, HashSet<Vector2Int> floor)
+        {
+            Tilemap floors = grid.Find("Floor").GetComponent<Tilemap>();
+            Tilemap walls = grid.Find("Walls").GetComponent<Tilemap>();
+            var floorTile = AssetDatabase.LoadAssetAtPath<TileBase>(ArtPath + "Tiles/Flagstone.asset");
+            var wallTile = AssetDatabase.LoadAssetAtPath<TileBase>(ArtPath + "Tiles/Masonry.asset");
+            floors.ClearAllTiles();
+            walls.ClearAllTiles();
+
+            // Walls are derived like the generator does: every empty tile 8-adjacent to floor.
+            var wallCells = new HashSet<Vector2Int>();
+            foreach (Vector2Int cell in floor)
+            {
+                floors.SetTile(new Vector3Int(cell.x, cell.y, 0), floorTile);
+                for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var next = new Vector2Int(cell.x + dx, cell.y + dy);
+                    if (!floor.Contains(next))
+                        wallCells.Add(next);
+                }
+            }
+
+            foreach (Vector2Int cell in wallCells)
+                walls.SetTile(new Vector3Int(cell.x, cell.y, 0), wallTile);
+
+            if (walls.TryGetComponent(out TilemapCollider2D tilemapCollider))
+                tilemapCollider.ProcessTilemapChanges();
+            if (walls.TryGetComponent(out CompositeCollider2D composite))
+                composite.GenerateGeometry();
+        }
+
+        private static void AddRect(HashSet<Vector2Int> floor, int left, int bottom, int right, int top)
+        {
+            for (int y = bottom; y <= top; y++)
+            for (int x = left; x <= right; x++)
+                floor.Add(new Vector2Int(x, y));
+        }
+
+        /// <summary>World position of a tile coordinate (tile x covers [x * 0.5, x * 0.5 + 0.5]).</summary>
+        private static Vector2 Tiles(float x, float y)
+        {
+            return new Vector2(x * Tile, y * Tile);
+        }
+
+        private static Vector3 Tiles(float x, float y, float z)
+        {
+            return new Vector3(x * Tile, y * Tile, z);
+        }
+
+        private static void MovePlayer(GameObject player, Vector2 position)
+        {
+            player.transform.position = new Vector3(position.x, position.y, player.transform.position.z);
+        }
+
+        private static void Place(Transform target, Vector2 position)
+        {
+            if (target == null)
+                return;
+
+            target.position = new Vector3(position.x, position.y, target.position.z);
+        }
+
+        private static GameObject Root(Scene scene, string name)
+        {
+            return scene.GetRootGameObjects().FirstOrDefault(root => root.name == name);
+        }
+
+        private static void Set(Object target, string property, Object value)
+        {
+            if (target == null)
+                return;
+
+            var config = new SerializedObject(target);
+            SerializedProperty field = config.FindProperty(property);
+            if (field == null)
+            {
+                Debug.LogError($"Gym: {target.GetType().Name} has no serialized field '{property}'.");
+                return;
+            }
+
+            field.objectReferenceValue = value;
+            config.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetArray<T>(Object target, string property, IList<T> values) where T : Object
+        {
+            if (target == null)
+                return;
+
+            var config = new SerializedObject(target);
+            SerializedProperty field = config.FindProperty(property);
+            if (field == null)
+            {
+                Debug.LogError($"Gym: {target.GetType().Name} has no serialized field '{property}'.");
+                return;
+            }
+
+            field.arraySize = values.Count;
+            for (int i = 0; i < values.Count; i++)
+                field.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+
+            config.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Shared assets and helpers for building stations under the Gym root.</summary>
+        private sealed class Context
+        {
+            private readonly Transform root;
+            private readonly Font font;
+
+            public Context(Transform root, Transform dungeon)
+            {
+                this.root = root;
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                var plate = dungeon.Find("Pressure Plate");
+                LitMaterial = plate != null ? plate.GetComponent<SpriteRenderer>().sharedMaterial : null;
+                LidClosed = LoadSprite(ArtPath + "TrapdoorClosed.png");
+                LidOpen = LoadSprite(ArtPath + "TrapdoorOpen.png");
+                Rubble = AssetDatabase.LoadAllAssetsAtPath(ArtPath + "Tiles/OSRDungeonTileset.png")
+                    .OfType<Sprite>().FirstOrDefault(sprite => sprite.name == "MasonryEnd_1");
+            }
+
+            public Material LitMaterial { get; }
+            public Sprite LidClosed { get; }
+            public Sprite LidOpen { get; }
+            public Sprite Rubble { get; }
+
+            public Transform Child(string name, Vector2 position, Transform parent = null)
+            {
+                var child = new GameObject(name).transform;
+                child.SetParent(parent != null ? parent : root, false);
+                child.position = position;
+                return child;
+            }
+
+            public void Instantiate(GameObject prefab, Vector3 position)
+            {
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root);
+                instance.transform.position = position;
+            }
+
+            public void AddSprite(string name, Sprite sprite, Transform parent, Vector2 offset, float angle, float scale)
+            {
+                var piece = new GameObject(name).transform;
+                piece.SetParent(parent, false);
+                piece.localPosition = offset;
+                piece.localRotation = Quaternion.Euler(0f, 0f, angle);
+                piece.localScale = Vector3.one * scale;
+                var renderer = piece.gameObject.AddComponent<SpriteRenderer>();
+                renderer.sprite = sprite;
+                renderer.sharedMaterial = LitMaterial;
+            }
+
+            /// <summary>World-space station sign; the font material is unlit, so it reads in the dark.</summary>
+            public void Label(string text, Vector2 position)
+            {
+                var label = Child($"Label {text.Split('\n')[0]}", position);
+                var mesh = label.gameObject.AddComponent<TextMesh>();
+                mesh.text = text;
+                mesh.font = font;
+                mesh.fontSize = 48;
+                mesh.characterSize = 0.07f;
+                mesh.anchor = TextAnchor.MiddleCenter;
+                mesh.alignment = TextAlignment.Center;
+                mesh.color = new Color32(232, 214, 170, 200);
+                var meshRenderer = label.GetComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = font.material;
+                meshRenderer.sortingOrder = 50;
+            }
+
+            private static Sprite LoadSprite(string path)
+            {
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer != null && (importer.textureType != TextureImporterType.Sprite || importer.spritePixelsPerUnit != 128f))
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.spritePixelsPerUnit = 128f;
+                    importer.filterMode = FilterMode.Point;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.mipmapEnabled = false;
+                    importer.alphaIsTransparency = true;
+                    importer.SaveAndReimport();
+                }
+
+                return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            }
+        }
+    }
+}
