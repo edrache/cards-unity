@@ -64,7 +64,8 @@ namespace OsrDungeon
                 pressed = false;
 
             bool requireAim = aim.HasPointer && !(interact.activeControl?.device is Gamepad);
-            bool inGateRange = door.IsInRange(body.position);
+            // The door is optional: generated dungeons have no timed gate yet.
+            bool inGateRange = door != null && door.IsInRange(body.position);
             bool aimedAtGate = aim.HasPointer && inGateRange && !door.IsOpen && CanUseGate(true);
             hands.PreviewPole(!overInterface && !aimedAtGate);
             if (UpdateDoor(pressed, requireAim, inGateRange, aimedAtGate) || !pressed)

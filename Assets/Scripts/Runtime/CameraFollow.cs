@@ -1,0 +1,62 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace OsrDungeon
+{
+    /// <summary>
+    /// Keeps an orthographic camera centred on a target with light smoothing (snaps on start)
+    /// and controls its zoom: the Zoom field (also live in Play mode) or the mouse wheel.
+    /// </summary>
+    [RequireComponent(typeof(Camera))]
+    public sealed class CameraFollow : MonoBehaviour
+    {
+        [SerializeField] private Transform target;
+        [SerializeField, Min(0f)] private float smoothTime = 0.12f;
+        [Tooltip("Half of the visible height in world units. Smaller = closer.")]
+        [SerializeField, Range(MinZoom, MaxZoom)] private float zoom = 4.65f;
+        [SerializeField] private bool scrollWheelZoom = true;
+        [Tooltip("Zoom change per mouse wheel notch, as a fraction of the current zoom.")]
+        [SerializeField, Range(0.02f, 0.5f)] private float scrollStep = 0.12f;
+
+        private const float MinZoom = 1.5f;
+        private const float MaxZoom = 30f;
+
+        private Camera view;
+        private Vector3 velocity;
+
+        private void Awake()
+        {
+            view = GetComponent<Camera>();
+        }
+
+        private void Start()
+        {
+            if (target != null)
+                transform.position = TargetPosition();
+        }
+
+        private void LateUpdate()
+        {
+            if (scrollWheelZoom && Mouse.current != null && Application.isFocused)
+            {
+                // Some platforms report 120 per wheel notch, others about 1 (and trackpads less).
+                float scroll = Mouse.current.scroll.ReadValue().y;
+                float notches = Mathf.Abs(scroll) >= 10f ? scroll / 120f : scroll;
+                if (Mathf.Abs(notches) > 0.001f)
+                    zoom = Mathf.Clamp(zoom * Mathf.Pow(1f - scrollStep, Mathf.Clamp(notches, -3f, 3f)), MinZoom, MaxZoom);
+            }
+
+            view.orthographicSize = zoom;
+
+            if (target != null)
+                transform.position = Vector3.SmoothDamp(transform.position, TargetPosition(), ref velocity, smoothTime);
+        }
+
+        private Vector3 TargetPosition()
+        {
+            Vector3 position = target.position;
+            position.z = transform.position.z;
+            return position;
+        }
+    }
+}

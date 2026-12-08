@@ -18,6 +18,8 @@ namespace OsrDungeon
         [SerializeField] private PoleContactFeedback poleFeedback;
         [SerializeField, Min(0.1f)] private float pickupRange = 0.85f;
         [SerializeField, Min(0.1f)] private float oneHandedPoleRange = 1.45f;
+        [Tooltip("Two-handed reach used when no pressure plate trap is assigned.")]
+        [SerializeField, Min(0.1f)] private float twoHandedPoleRange = 2.5f;
 
         private DelverAim aim;
         private SpriteRenderer poleOnFloor;
@@ -33,7 +35,9 @@ namespace OsrDungeon
 
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
-        private float PoleRange => HoldsLantern ? oneHandedPoleRange : trap.TwoHandedRange;
+        // Trap and far alcove are optional: generated dungeons do not contain them yet.
+        private float PoleRange => HoldsLantern ? oneHandedPoleRange : TwoHandedRange;
+        private float TwoHandedRange => trap != null ? trap.TwoHandedRange : twoHandedPoleRange;
 
         private void Awake()
         {
@@ -76,7 +80,7 @@ namespace OsrDungeon
             if (probeAction.WasPressedThisFrame()
                 && !(probeAction.activeControl?.device is Mouse && aim.IsPointerOverInterface()))
             {
-                if (probeAction.activeControl?.device is Gamepad || !aim.HasPointer)
+                if (trap != null && (probeAction.activeControl?.device is Gamepad || !aim.HasPointer))
                     UsePole(trap.transform.position);
                 else
                     UsePoleAtPointer();
@@ -145,6 +149,13 @@ namespace OsrDungeon
                 return;
 
             DelverAim.PoleContact hit = aim.GetPoleContact(requestedPoint, PoleRange);
+            if (trap == null)
+            {
+                aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
+                poleFeedback.Strike(hit, false);
+                return;
+            }
+
             bool wedged = !hit.HitSolid && trap.Target.OverlapPoint(hit.Point) && trap.Wedge();
             aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
             poleFeedback.Strike(hit, wedged);
@@ -157,11 +168,14 @@ namespace OsrDungeon
 
         private string GetHint()
         {
-            if (CanReach(farAlcove.position))
+            if (farAlcove != null && CanReach(farAlcove.position))
                 return "You reached the far alcove.";
 
             if (!HoldsPole && CanPickUpPole())
                 return $"{interactBinding}   Pick up the pole";
+
+            if (trap == null)
+                return !HoldsLantern && aim.CanReach(lantern.position, pickupRange) ? $"{lanternBinding}   Pick up the lantern" : string.Empty;
 
             if (trap.State == PressurePlateTrap.TrapState.Sprung && trap.IsWithinProbeRange(body.position))
                 return "The plate dropped a grate. Take the passage to the south.";

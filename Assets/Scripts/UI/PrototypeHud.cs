@@ -49,7 +49,7 @@ namespace OsrDungeon
 
         private void LateUpdate()
         {
-            if (!interactionPanel.gameObject.activeSelf)
+            if (door == null || !interactionPanel.gameObject.activeSelf)
                 return;
 
             Vector2 position = dungeonCamera.WorldToViewportPoint(door.transform.position);
