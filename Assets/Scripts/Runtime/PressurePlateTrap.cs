@@ -19,7 +19,7 @@ namespace OsrDungeon
         [SerializeField, Min(0.1f)] private float probeRange = 2.5f;
 
         public TrapState State { get; private set; }
-        public float TwoHandedRange => probeRange;
+        public float ProbeRange => probeRange;
         public Collider2D Target { get; private set; }
 
         private void Awake()

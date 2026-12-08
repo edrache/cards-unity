@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Serialization;
 
 namespace OsrDungeon
 {
@@ -18,15 +19,18 @@ namespace OsrDungeon
         [SerializeField] private PoleContactFeedback poleFeedback;
         [Tooltip("Trapdoors that swallow a lantern set down on their lid when they open.")]
         [SerializeField] private Trapdoor[] trapdoors = new Trapdoor[0];
+        [Tooltip("Tripwires the pole can cut.")]
+        [SerializeField] private Tripwire[] tripwires = new Tripwire[0];
         [SerializeField] private PointerReticle reticle;
         [SerializeField, Min(0.1f)] private float pickupRange = 0.85f;
-        [SerializeField, Min(0.1f)] private float oneHandedPoleRange = 1.45f;
-        [Tooltip("Two-handed reach used when no pressure plate trap is assigned.")]
-        [SerializeField, Min(0.1f)] private float twoHandedPoleRange = 2.5f;
+        [FormerlySerializedAs("twoHandedPoleRange")]
+        [Tooltip("Pole reach used when no pressure plate trap is assigned.")]
+        [SerializeField, Min(0.1f)] private float poleRange = 2.5f;
 
         private readonly Collider2D[] poleTouches = new Collider2D[8];
         private DelverAim aim;
         private DelverFall fall;
+        private DelverHold hold;
         private Trapdoor jammedIn;
         private SpriteRenderer poleOnFloor;
         private InputAction lanternAction;
@@ -45,13 +49,13 @@ namespace OsrDungeon
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
         // Trap and far alcove are optional: generated dungeons do not contain them yet.
-        private float PoleRange => HoldsLantern ? oneHandedPoleRange : TwoHandedRange;
-        private float TwoHandedRange => trap != null ? trap.TwoHandedRange : twoHandedPoleRange;
+        private float PoleRange => trap != null ? trap.ProbeRange : poleRange;
 
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
             TryGetComponent(out fall);
+            TryGetComponent(out hold);
             aim = GetComponent<DelverAim>();
             poleOnFloor = loosePole.GetComponent<SpriteRenderer>();
             lanternGrip = lantern.localPosition;
@@ -102,6 +106,14 @@ namespace OsrDungeon
             if (fall != null && fall.IsBusy)
                 return;
 
+            // Knocked down or stepping over a wire: no hands, but the HUD still tells what happened.
+            if (hold != null && hold.IsBusy)
+            {
+                hud.Show(HoldsLantern, HoldsPole, Time.timeAsDouble < feedbackUntil ? feedback : string.Empty);
+                poleFeedback.HidePreview();
+                return;
+            }
+
             if (lanternAction.WasPressedThisFrame())
                 ToggleLantern();
 
@@ -139,6 +151,12 @@ namespace OsrDungeon
                 bool reach = aim.CanReach(lantern.position, pickupRange);
                 reticle.Offer(reach ? $"{pointerLantern}  Pick up the lantern" : "Lantern\nToo far to reach",
                     reach, PointerReticle.PriorityTarget);
+            }
+
+            foreach (Tripwire tripwire in tripwires)
+            {
+                if (tripwire != null && tripwire.CanStepOver(body) && tripwire.IsStruckAt(pointer))
+                    reticle.Offer($"{pointerInteract}  Step over the wire", true, PointerReticle.PriorityTarget);
             }
 
             if (HoldsPole)
@@ -212,24 +230,35 @@ namespace OsrDungeon
                 return;
 
             DelverAim.PoleContact hit = aim.GetPoleContact(requestedPoint, PoleRange);
+            aim.Reach(0.29f);
+            if (!hit.HitSolid && TryCutTripwire(hit))
+                return;
+
             if (!hit.HitSolid && TryStrikeTrapdoor(hit))
                 return;
 
-            if (trap == null)
-            {
-                aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
-                poleFeedback.Strike(hit, hit.HitSolid ? PoleTone.Wall : PoleTone.Floor);
-                return;
-            }
-
-            bool wedged = !hit.HitSolid && trap.Target.OverlapPoint(hit.Point) && trap.Wedge();
-            aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
+            bool wedged = !hit.HitSolid && trap != null && trap.Target.OverlapPoint(hit.Point) && trap.Wedge();
             poleFeedback.Strike(hit, wedged ? PoleTone.Jammed : hit.HitSolid ? PoleTone.Wall : PoleTone.Floor);
             if (wedged)
                 ShowFeedback("The pole wedged the plate. The passage is clear.");
-            else if (HoldsLantern && !hit.HitSolid && trap.State == PressurePlateTrap.TrapState.Armed
-                && trap.Target.OverlapPoint(requestedPoint) && !trap.Target.OverlapPoint(hit.Point))
-                ShowFeedback("Too far for one hand. Set down the lantern or move closer.");
+        }
+
+        /// <summary>A strike on an armed wire snaps it; the bolts fly along their lanes after a short delay.</summary>
+        private bool TryCutTripwire(DelverAim.PoleContact hit)
+        {
+            foreach (Tripwire tripwire in tripwires)
+            {
+                if (tripwire == null || !tripwire.IsStruckAt(hit.Point))
+                    continue;
+
+                bool cut = tripwire.Cut();
+                poleFeedback.Strike(hit, cut ? PoleTone.Jammed : PoleTone.Floor);
+                if (cut)
+                    ShowFeedback("The wire snaps.");
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>A lantern set down on a lid falls with it and keeps burning at the bottom.</summary>
@@ -258,7 +287,6 @@ namespace OsrDungeon
             if (struck == null)
                 return false;
 
-            aim.Reach(HoldsLantern ? 0.16f : 0.29f, !HoldsLantern);
             if (atHinge && struck.StrikeHinge() == LidResponse.Jammed)
             {
                 poleFeedback.Strike(hit, PoleTone.Jammed);
@@ -266,7 +294,7 @@ namespace OsrDungeon
                 return true;
             }
 
-            LidResponse response = atHinge ? LidResponse.None : struck.Strike(!HoldsLantern);
+            LidResponse response = atHinge ? LidResponse.None : struck.Strike();
             bool hollow = response == LidResponse.Hollow || response == LidResponse.SwungOpen;
             poleFeedback.Strike(hit, hollow ? PoleTone.Hollow : PoleTone.Floor);
             return true;
@@ -289,6 +317,13 @@ namespace OsrDungeon
             if (farAlcove != null && CanReach(farAlcove.position))
                 return "You reached the far alcove.";
 
+            // Same priority as PrototypePlayer: stepping over a wire comes before picking up the pole.
+            foreach (Tripwire tripwire in tripwires)
+            {
+                if (tripwire != null && tripwire.CanStepOver(body))
+                    return $"{interactBinding}   Step over the wire";
+            }
+
             if (!HoldsPole && CanPickUpPole())
                 return $"{interactBinding}   Pick up the pole";
 
@@ -299,18 +334,19 @@ namespace OsrDungeon
                 return "The plate dropped a grate. Take the passage to the south.";
 
             if (HoldsPole && trap.State == PressurePlateTrap.TrapState.Armed
-                && trap.IsWithinProbeRange(body.position) && aim.CanReach(trap.transform.position, trap.TwoHandedRange))
-            {
-                if (HoldsLantern && !aim.CanReach(trap.Target.ClosestPoint(body.position), oneHandedPoleRange))
-                    return $"Aim at the plate. {lanternBinding} for a longer reach";
-
+                && trap.IsWithinProbeRange(body.position) && aim.CanReach(trap.transform.position, PoleRange))
                 return $"Aim at the plate and use LMB / {probeBinding}";
-            }
 
             if (!HoldsLantern && aim.CanReach(lantern.position, pickupRange))
                 return $"{lanternBinding}   Pick up the lantern";
 
             return string.Empty;
+        }
+
+        /// <summary>Shows a short message in the hint panel, for events the hands did not cause.</summary>
+        public void Notify(string message)
+        {
+            ShowFeedback(message);
         }
 
         private void ShowFeedback(string message)

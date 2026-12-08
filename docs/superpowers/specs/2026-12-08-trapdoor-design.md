@@ -6,7 +6,7 @@ Status: approved by the owner as the next trap to prototype (2026-12-08). Values
 
 - Every trap is trigger → mechanism → effect. The trigger is detectable; the effect visibly comes from somewhere.
 - Clues mean the same thing everywhere: cleaner tiles in the dust = something moves here; a draft (lantern flame flicker) = a void nearby.
-- The ten-foot pole is the universal test: a strike from a distance either reveals, triggers or blocks. One hand = short reach with the lantern held; two hands = longer reach and a stronger push, lantern set down.
+- The ten-foot pole is the universal test: a strike from a distance either reveals, triggers or blocks. The pole has the same reach and effects whether the delver is holding the lantern or has set it down.
 - Traps cost resources (time, light, the pole, the route), not instant death.
 
 ## The trap
@@ -22,8 +22,7 @@ A 2×2-tile lid in the floor of a passage, flush with the floor.
 ### Mechanism
 
 - **Trigger:** the delver's weight. Entering a closed lid drops the delver into the pit. Entering an open hole does the same.
-- **One-handed pole strike** on the lid: hollow tap only.
-- **Two-handed pole strike** on the lid (lantern set down): pushes the lid open on its counterweight for 3 s, then it closes. Shows exactly where the hole is.
+- **Pole strike on the lid:** sounds hollow and pushes the lid open on its counterweight for 3 s, revealing the hole. A strike on a jammed lid still sounds hollow.
 - **Pole strike on the hinge gap** (a thin strip along one edge of the lid): the pole jams the lid shut and stays there. The delver no longer holds the pole. The lid is then safe to walk on.
 - **Picking the jammed pole up** re-arms the lid.
 - After a fall the lid stays ajar (permanently open, visible hole).

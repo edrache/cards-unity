@@ -10,8 +10,7 @@ namespace OsrDungeon.EditorTools
     /// </summary>
     public static class DelverSplitMenu
     {
-        private const string TorsoPath = "Assets/OSRPrototype/DelverTorso.png";
-        private const string HeadPath = "Assets/OSRPrototype/DelverHead.png";
+        private const string SheetPath = "Assets/OSRPrototype/DelverSheetV2.png";
         // Head centre sits one art pixel (1/32 unit) ahead of the shoulders.
         private static readonly Vector3 HeadPosition = new Vector3(0f, 1f / 32f, 0f);
 
@@ -25,11 +24,11 @@ namespace OsrDungeon.EditorTools
                 return;
             }
 
-            var torsoSprite = AssetDatabase.LoadAssetAtPath<Sprite>(TorsoPath);
-            var headSprite = AssetDatabase.LoadAssetAtPath<Sprite>(HeadPath);
+            Sprite torsoSprite = LoadFromSheet("Delver_Torso");
+            Sprite headSprite = LoadFromSheet("Delver_Head");
             if (torsoSprite == null || headSprite == null)
             {
-                Debug.LogError($"Missing sprites {TorsoPath} or {HeadPath}.");
+                Debug.LogError($"Missing sprites Delver_Torso or Delver_Head in {SheetPath}.");
                 return;
             }
 
@@ -82,6 +81,17 @@ namespace OsrDungeon.EditorTools
             EditorSceneManager.MarkSceneDirty(aim.gameObject.scene);
             Selection.activeObject = gait;
             Debug.Log($"Delver split into torso and head in scene '{aim.gameObject.scene.name}'. Save the scene to keep it.");
+        }
+
+        private static Sprite LoadFromSheet(string name)
+        {
+            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(SheetPath))
+            {
+                if (asset is Sprite sprite && sprite.name == name)
+                    return sprite;
+            }
+
+            return null;
         }
     }
 }

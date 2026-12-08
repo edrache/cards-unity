@@ -7,7 +7,7 @@ namespace OsrDungeon
     /// the torso turns a beat behind the gaze, the head rides on a loose spring and the hands swing.
     /// Gameplay transforms (the body and the aim rig) are never moved; only the sprites under the rig are.
     /// </summary>
-    // Runs after DelverAim, whose LateUpdate places the hands; the swing is added on top of that.
+    // Runs after DelverAim so the right-hand swing layers over the reach animation.
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(Rigidbody2D))]
     public sealed class DelverGait : MonoBehaviour
@@ -59,6 +59,7 @@ namespace OsrDungeon
         private Vector3 torsoScale;
         private Vector3 headRest;
         private Vector3 headScale;
+        private Vector3 leftHandRest;
         private Vector2 headOffset;
         private Vector2 headVelocity;
         private Vector2 lastVelocity;
@@ -74,6 +75,8 @@ namespace OsrDungeon
             torsoScale = torso.localScale;
             headRest = head.localPosition;
             headScale = head.localScale;
+            if (leftHand != null)
+                leftHandRest = leftHand.localPosition;
         }
 
         private void OnDisable()
@@ -84,6 +87,8 @@ namespace OsrDungeon
             head.localPosition = headRest;
             head.localRotation = Quaternion.identity;
             head.localScale = headScale;
+            if (leftHand != null)
+                leftHand.localPosition = leftHandRest;
             started = false;
         }
 
@@ -143,15 +148,14 @@ namespace OsrDungeon
             float swing = step * handSwing * sway;
             Quaternion shoulders = Quaternion.Euler(0f, 0f, roll);
             if (leftHand != null)
-                SwingHand(leftHand, -swing, shoulders, torsoOffset);
+                leftHand.localPosition = SwingHand(leftHandRest, -swing, shoulders, torsoOffset);
             if (rightHand != null)
-                SwingHand(rightHand, swing, shoulders, torsoOffset);
+                rightHand.localPosition = SwingHand(rightHand.localPosition, swing, shoulders, torsoOffset);
         }
 
-        private static void SwingHand(Transform hand, float swing, Quaternion shoulders, Vector2 torsoOffset)
+        private static Vector3 SwingHand(Vector3 position, float swing, Quaternion shoulders, Vector2 torsoOffset)
         {
-            Vector3 placed = hand.localPosition;
-            hand.localPosition = shoulders * placed + new Vector3(torsoOffset.x, torsoOffset.y + swing, 0f);
+            return shoulders * position + new Vector3(torsoOffset.x, torsoOffset.y + swing, 0f);
         }
 
         /// <summary>Semi-implicit damped spring, stable for the frame times a game sees.</summary>

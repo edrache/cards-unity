@@ -32,7 +32,6 @@ namespace OsrDungeon
         [SerializeField] private Camera dungeonCamera;
         [SerializeField] private GraphicRaycaster interfaceRaycaster;
         [SerializeField] private Transform rig;
-        [SerializeField] private Transform leftHand;
         [SerializeField] private Transform rightHand;
         [Tooltip("How far the pointer may move from the delver with empty hands (world units).")]
         [SerializeField, Min(0.1f)] private float pointerRange = 1.45f;
@@ -43,11 +42,9 @@ namespace OsrDungeon
         private readonly List<RaycastResult> interfaceHits = new List<RaycastResult>();
         private PointerEventData pointerEvent;
         private Rigidbody2D body;
-        private Vector3 leftRest;
         private Vector3 rightRest;
         private double reachUntil;
         private float extension;
-        private bool usesBothHands;
         private Vector2 pointerOffset = new Vector2(0f, 0.8f);
         private float requestedRange;
 
@@ -67,7 +64,6 @@ namespace OsrDungeon
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
-            leftRest = leftHand.localPosition;
             rightRest = rightHand.localPosition;
         }
 
@@ -88,7 +84,7 @@ namespace OsrDungeon
                 Release();
         }
 
-        /// <summary>Lets a tool held this frame push the pointer limit out, e.g. a pole held in both hands.</summary>
+        /// <summary>Lets a tool held this frame push the pointer limit out, e.g. a ten-foot pole.</summary>
         public void RequestRange(float range)
         {
             requestedRange = Mathf.Max(requestedRange, range);
@@ -120,9 +116,6 @@ namespace OsrDungeon
             float amount = Mathf.Clamp01((float)((reachUntil - Time.timeAsDouble) / 0.22));
             Vector3 offset = Vector3.up * (extension * Mathf.Sin(amount * Mathf.PI));
             rightHand.localPosition = rightRest + offset;
-            leftHand.localPosition = usesBothHands
-                ? Vector3.Lerp(leftRest, new Vector3(0.055f, leftRest.y, leftRest.z) + offset, amount)
-                : leftRest;
         }
 
         private void UpdateCapture()
@@ -216,10 +209,9 @@ namespace OsrDungeon
             return interfaceHits.Count > 0;
         }
 
-        public void Reach(float distance, bool bothHands = false)
+        public void Reach(float distance)
         {
             extension = distance;
-            usesBothHands = bothHands;
             reachUntil = Time.timeAsDouble + 0.22;
         }
     }

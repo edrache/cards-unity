@@ -180,13 +180,20 @@ namespace OsrDungeon.EditorTools
             trapdoors.Add(BuildTrapdoorStation(context, floor, climbs, hud, "Trapdoor A (ledge)", passageLeft: 10, passageWidth: 4, lidLeft: 11));
             trapdoors.Add(BuildTrapdoorStation(context, floor, climbs, hud, "Trapdoor B (full width)", passageLeft: 24, passageWidth: 3, lidLeft: 24));
 
-            // Free bay for the next element.
-            AddRect(floor, 40, 4, 55, 13);
-            context.Label("NEXT ELEMENT", Tiles(48, 14.6f));
+            Tripwire tripwire = BuildTripwireStation(context, floor);
+
+            // Free bay for the next element, at the east end of the aisle.
+            AddRect(floor, 63, 14, 76, 21);
+            context.Label("NEXT ELEMENT", Tiles(70, 20.6f));
 
             PaintTiles(grid, floor);
 
             SetArray(hands, "trapdoors", trapdoors);
+            WireBoltTarget(player, hands);
+            var tripwires = new[] { tripwire };
+            SetArray(hands, "tripwires", tripwires);
+            SetArray(player.GetComponent<PrototypePlayer>(), "tripwires", tripwires);
+            Set(tripwire, "lantern", new SerializedObject(hands).FindProperty("lantern").objectReferenceValue);
             SetArray(player.GetComponent<PrototypePlayer>(), "climbs", climbs);
             var light = Object.FindAnyObjectByType<ExpeditionLight>();
             if (light != null)
@@ -286,6 +293,74 @@ namespace OsrDungeon.EditorTools
             config.ApplyModifiedPropertiesWithoutUndo();
             renderer.sprite = context.LidClosed;
             return trapdoor;
+        }
+
+        /// <summary>
+        /// A passage south from the aisle with a wire across it and two holes in its east wall on the wire's row,
+        /// firing west. The aisle side leaves room to cut the wire with the pole from outside the line of fire.
+        /// </summary>
+        private static Tripwire BuildTripwireStation(Context context, HashSet<Vector2Int> floor)
+        {
+            const int passageLeft = 46;
+            const int passageRight = 48;
+            const int wireRow = 10;
+            AddRect(floor, passageLeft, 7, passageRight, 13);
+            AddRect(floor, 43, 4, 51, 6);
+            context.Label("TRIPWIRE", Tiles(47.5f, 14.6f));
+
+            Vector2 centre = Tiles(passageLeft + 1.5f, wireRow + 0.5f);
+            var wireObject = context.Child("Tripwire", centre).gameObject;
+            var wire = wireObject.AddComponent<BoxCollider2D>();
+            wire.isTrigger = true;
+            wire.size = new Vector2(3 * Tile, 0.08f);
+            SpriteRenderer intact = context.AddSprite("Wire", context.WireIntact, wireObject.transform, Vector2.zero, 0f, 1f);
+            intact.sortingOrder = 1;
+            SpriteRenderer cut = context.AddSprite("Cut Wire", context.WireCut, wireObject.transform, Vector2.zero, 0f, 1f);
+            cut.sortingOrder = 1;
+            cut.enabled = false;
+
+            // Lane origins sit just outside the east wall face; the hole art sits on the face itself.
+            float wallFace = (passageRight + 1) * Tile;
+            var holes = new List<Transform>();
+            var bolts = new List<SpriteRenderer>();
+            foreach (float offset in new[] { -0.12f, 0.12f })
+            {
+                // Holes fire along their +X axis: turned 180° to fire west.
+                Transform hole = context.Child("Bolt Hole", new Vector2(wallFace - 0.12f, centre.y + offset), wireObject.transform);
+                hole.rotation = Quaternion.Euler(0f, 0f, 180f);
+                holes.Add(hole);
+                context.AddSprite("Wall Hole", context.WallHole, wireObject.transform, new Vector2(wallFace + 0.07f - centre.x, offset), 0f, 1f)
+                    .sortingOrder = 2;
+                SpriteRenderer bolt = context.AddSprite("Bolt", context.Bolt, wireObject.transform, new Vector2(wallFace - 0.12f - centre.x, offset), 180f, 1f);
+                bolt.sortingOrder = 4;
+                bolt.enabled = false;
+                bolts.Add(bolt);
+            }
+
+            var tripwire = wireObject.AddComponent<Tripwire>();
+            SetArray(tripwire, "holes", holes);
+            SetArray(tripwire, "bolts", bolts);
+            Set(tripwire, "intactWire", intact);
+            Set(tripwire, "cutWire", cut);
+            return tripwire;
+        }
+
+        /// <summary>Makes the delver a bolt target that a hit knocks down.</summary>
+        private static void WireBoltTarget(GameObject player, DelverHands hands)
+        {
+            var target = player.GetComponent<BoltTarget>();
+            if (target == null)
+                target = player.AddComponent<BoltTarget>();
+            var hold = player.GetComponent<DelverHold>();
+            if (hold == null)
+                hold = player.AddComponent<DelverHold>();
+
+            Set(hold, "target", target);
+            Set(hold, "hands", hands);
+            var body = player.GetComponentsInChildren<SpriteRenderer>(true)
+                .Where(renderer => renderer.name == "Torso" || renderer.name == "Head" || renderer.name == "Hand Sprite")
+                .ToList();
+            SetArray(hold, "tinted", body);
         }
 
         private static void PaintTiles(Transform grid, HashSet<Vector2Int> floor)
@@ -407,6 +482,10 @@ namespace OsrDungeon.EditorTools
                 LitMaterial = plate != null ? plate.GetComponent<SpriteRenderer>().sharedMaterial : null;
                 LidClosed = LoadSprite(ArtPath + "TrapdoorClosed.png");
                 LidOpen = LoadSprite(ArtPath + "TrapdoorOpen.png");
+                WallHole = LoadSprite(ArtPath + "Tripwire/WallHole.png");
+                WireIntact = LoadSprite(ArtPath + "Tripwire/WireIntact.png");
+                WireCut = LoadSprite(ArtPath + "Tripwire/WireCut.png");
+                Bolt = LoadSprite(ArtPath + "Tripwire/Bolt.png");
                 Rubble = AssetDatabase.LoadAllAssetsAtPath(ArtPath + "Tiles/OSRDungeonTileset.png")
                     .OfType<Sprite>().FirstOrDefault(sprite => sprite.name == "MasonryEnd_1");
             }
@@ -415,6 +494,10 @@ namespace OsrDungeon.EditorTools
             public Sprite LidClosed { get; }
             public Sprite LidOpen { get; }
             public Sprite Rubble { get; }
+            public Sprite WallHole { get; }
+            public Sprite WireIntact { get; }
+            public Sprite WireCut { get; }
+            public Sprite Bolt { get; }
 
             public Transform Child(string name, Vector2 position, Transform parent = null)
             {
@@ -430,7 +513,7 @@ namespace OsrDungeon.EditorTools
                 instance.transform.position = position;
             }
 
-            public void AddSprite(string name, Sprite sprite, Transform parent, Vector2 offset, float angle, float scale)
+            public SpriteRenderer AddSprite(string name, Sprite sprite, Transform parent, Vector2 offset, float angle, float scale)
             {
                 var piece = new GameObject(name).transform;
                 piece.SetParent(parent, false);
@@ -440,6 +523,7 @@ namespace OsrDungeon.EditorTools
                 var renderer = piece.gameObject.AddComponent<SpriteRenderer>();
                 renderer.sprite = sprite;
                 renderer.sharedMaterial = LitMaterial;
+                return renderer;
             }
 
             /// <summary>World-space station sign; the font material is unlit, so it reads in the dark.</summary>

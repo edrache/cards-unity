@@ -12,12 +12,15 @@ namespace OsrDungeon
         [SerializeField, Min(0.1f)] private float moveSpeed = 3.2f;
         [Tooltip("Rubble slopes out of trapdoor pits.")]
         [SerializeField] private RubbleClimb[] climbs = new RubbleClimb[0];
+        [Tooltip("Tripwires the delver can step over with Interact.")]
+        [SerializeField] private Tripwire[] tripwires = new Tripwire[0];
 
         private Rigidbody2D body;
         private DelverHands hands;
         private DelverAim aim;
         private DoorOperator doors;
         private DelverFall fall;
+        private DelverHold hold;
         private InputAction move;
         private InputAction interact;
         private Vector2 movement;
@@ -29,6 +32,7 @@ namespace OsrDungeon
             aim = GetComponent<DelverAim>();
             doors = GetComponent<DoorOperator>();
             TryGetComponent(out fall);
+            TryGetComponent(out hold);
             move = actions.FindAction("Player/Move", throwIfNotFound: true).Clone();
             interact = actions.FindAction("Player/Interact", throwIfNotFound: true).Clone();
         }
@@ -54,7 +58,7 @@ namespace OsrDungeon
 
         private void Update()
         {
-            if (fall != null && fall.IsBusy)
+            if (IsHeld)
             {
                 movement = Vector2.zero;
                 hands.PreviewPole(false);
@@ -86,6 +90,15 @@ namespace OsrDungeon
                 return;
             }
 
+            // Stepping over a lit wire takes precedence over doors and the pole. A mouse click must be aimed
+            // at the wire, so clicks meant for a door or the pole nearby are not taken.
+            if (pressed && TryStepOverWire(pointerInput))
+            {
+                movement = Vector2.zero;
+                hands.PreviewPole(false);
+                return;
+            }
+
             bool requireAim = aim.HasPointer && !(interact.activeControl?.device is Gamepad);
             bool aimedAtDoor = doors.UpdateFocus(requireAim);
             hands.PreviewPole(!pointerFree && !aimedAtDoor);
@@ -96,9 +109,26 @@ namespace OsrDungeon
                 hands.UsePoleAtPointer();
         }
 
+        private bool IsHeld => (fall != null && fall.IsBusy) || (hold != null && hold.IsBusy);
+
+        private bool TryStepOverWire(bool pointerInput)
+        {
+            if (hold == null || IsHeld)
+                return false;
+
+            foreach (Tripwire tripwire in tripwires)
+            {
+                if (tripwire != null && (!pointerInput || tripwire.IsStruckAt(aim.PointerWorld)) && tripwire.TryStepOver(body, hold))
+                    return true;
+            }
+
+            return false;
+        }
+
         private void FixedUpdate()
         {
-            body.linearVelocity = movement * moveSpeed;
+            // Busy states may begin between Update and FixedUpdate; never let last frame's input move a held delver.
+            body.linearVelocity = IsHeld ? Vector2.zero : movement * moveSpeed;
         }
     }
 }

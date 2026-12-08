@@ -18,7 +18,7 @@ namespace OsrDungeon
     }
 
     /// <summary>
-    /// Trapdoor rules: a light pole tap only sounds hollow, a two-handed push swings the lid open on its
+    /// Trapdoor rules: a pole strike swings the lid open on its
     /// counterweight for <see cref="SwingOpenDuration"/>, a pole in the hinge gap jams it shut, and a fall
     /// leaves it ajar for good. Any lid that is not jammed drops whoever stands on it.
     /// </summary>
@@ -32,20 +32,17 @@ namespace OsrDungeon
         public bool IsOpenHole => State == LidState.SwungOpen || State == LidState.Ajar;
         public bool DropsWeight => State != LidState.Jammed;
 
-        public LidResponse Strike(double now, bool twoHanded)
+        public LidResponse Strike(double now)
         {
             switch (State)
             {
                 case LidState.Jammed:
                     return LidResponse.Hollow;
 
-                case LidState.Closed when twoHanded:
+                case LidState.Closed:
                     State = LidState.SwungOpen;
                     closesAt = now + SwingOpenDuration;
                     return LidResponse.SwungOpen;
-
-                case LidState.Closed:
-                    return LidResponse.Hollow;
 
                 default:
                     return LidResponse.None;

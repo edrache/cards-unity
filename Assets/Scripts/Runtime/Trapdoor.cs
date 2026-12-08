@@ -100,9 +100,9 @@ namespace OsrDungeon
             return hinge != null && collider == hinge;
         }
 
-        public LidResponse Strike(bool twoHanded)
+        public LidResponse Strike()
         {
-            LidResponse response = rules.Strike(Time.timeAsDouble, twoHanded);
+            LidResponse response = rules.Strike(Time.timeAsDouble);
             Refresh();
             if (response == LidResponse.SwungOpen)
                 Opened?.Invoke(this);

@@ -8,7 +8,7 @@
 | Expedition | Explore, survive, and carry valuable treasure out. The long-term setting is a megadungeon with room for shorter dungeons that can be cleared more quickly. Treasure extraction remains a goal while the reward and progression rules are deferred. |
 | Time | World time runs continuously during play. Planning, hesitating, and interacting do not pause it. |
 | Light and food | Light and food are expedition resources, shown as bars alongside encumbrance. The food bar falls over time automatically. Eating requires no player action. |
-| Hands and encumbrance | The character has two hands. A held light source occupies one hand. Routine pickups require no manual item shuffling. When overloaded, the player can choose what to discard. |
+| Hands and encumbrance | The character has two hands. A held light source occupies one hand. Items require at most one hand to use. Routine pickups require no manual item shuffling. When overloaded, the player can choose what to discard. |
 | Tools and traps | The ten-foot pole is a signature tool for probing from a distance. Traps should be detectable through clues and understandable through consistent rules. Trap variation should give players new setups to investigate and work out how to disarm. |
 | Interactions | Aim for small, learnable interactions that become fluent with practice. Holding a button and releasing it at the right moment is the owner's example. The exact gestures and how broadly to apply them are open. |
 | Rest | The player may rest anywhere. Enemies or other dungeon events can interrupt rest. |

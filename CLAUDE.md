@@ -16,6 +16,7 @@ The repository was created as a card-game scaffold ("cards-unity"), but the acti
 Design documents (read before planning features):
 
 - `docs/OSR Dungeon Handoff/` — game design, technical design, roadmap, tasks. Its `AGENTS.md` lists the working rules: continuous real time (waiting and interacting cost world time), one small playable increment at a time, hypotheses become confirmed design only after the owner decides.
+- `docs/TRAPS.md` — trap catalogue: shared clue rules and ten proposed traps, with which are built.
 - `docs/DUNGEON_GENERATION.md` — semantic procedural dungeon generation spec (graph-first, tile-based room growth, iterations 1–4). Implement only the iteration that was approved.
 
 ## Current Prototype
