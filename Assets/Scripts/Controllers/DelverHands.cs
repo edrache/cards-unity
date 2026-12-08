@@ -85,8 +85,12 @@ namespace OsrDungeon
             if (lanternAction.WasPressedThisFrame())
                 ToggleLantern();
 
+            // The pointer may reach as far as the pole does.
+            if (HoldsPole)
+                aim.RequestRange(PoleRange);
+
             if (probeAction.WasPressedThisFrame()
-                && !(probeAction.activeControl?.device is Mouse && aim.IsPointerOverInterface()))
+                && !(probeAction.activeControl?.device is Mouse && !aim.Captured))
             {
                 if (trap != null && (probeAction.activeControl?.device is Gamepad || !aim.HasPointer))
                     UsePole(trap.transform.position);

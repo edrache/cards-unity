@@ -430,3 +430,4 @@ MonoBehaviour:
   tileSize: 0.5
   interactionRange: 1.45
   openDuration: 0.5
+  unbarDuration: 0.6

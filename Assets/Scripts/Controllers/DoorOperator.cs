@@ -5,8 +5,9 @@ namespace OsrDungeon
 {
     /// <summary>
     /// Lets the delver work any door in reach: a closed door takes a short timed action, a locked door
-    /// uses a pocket key (consumed when the door opens) or is picked through its <see cref="LockAttempt"/>.
-    /// An open door shuts on a press; holding on until the reticle fills bars it from the delver's side.
+    /// opens with a pocket key of its lock type (never used up) or is picked through its <see cref="LockAttempt"/>.
+    /// A tap opens or shuts a door. Holding on secures it while the reticle fills: a door with a lock is locked
+    /// with its key type, any other door is barred from the delver's side.
     /// With a pointer, the door under the <see cref="PointerReticle"/> is worked and the hint sits beside it;
     /// without one (gamepad), the nearest door is worked and the hint sits on the door.
     /// World time keeps running throughout; leaving the door pauses picking without losing progress.
@@ -21,7 +22,7 @@ namespace OsrDungeon
             None,
             Timed,
             Picking,
-            Barring
+            Securing
         }
 
         [SerializeField] private InputActionAsset actions;
@@ -29,6 +30,8 @@ namespace OsrDungeon
         [SerializeField] private PointerReticle reticle;
         [Tooltip("How long the press must be held after closing a door to bar it.")]
         [SerializeField, Min(0.1f)] private float barHoldDuration = 0.9f;
+        [Tooltip("A press on a closed door released sooner than this opens it; held longer, it secures the door.")]
+        [SerializeField, Min(0.05f)] private float tapDuration = 0.2f;
         [SerializeField, Min(0.5f)] private float searchRadius = 2f;
 
         private readonly Collider2D[] nearby = new Collider2D[16];
@@ -44,6 +47,7 @@ namespace OsrDungeon
         private Door active;
         private Action action;
         private bool timedUsesKey;
+        private bool securingFromOpen;
         private double timedStartedAt;
         private double timedEndsAt;
         private string status;
@@ -128,8 +132,8 @@ namespace OsrDungeon
                     UpdatePicking(hit, now);
                     break;
 
-                case Action.Barring:
-                    fill = UpdateBarring(held, now);
+                case Action.Securing:
+                    fill = UpdateSecuring(held, now);
                     break;
 
                 default:
@@ -188,7 +192,18 @@ namespace OsrDungeon
 
         private bool UsesKey(Door door)
         {
-            return !door.IsBarred && door.State == DoorState.Locked && keys.Count > 0 && door.Picking.Reached == 0;
+            return !door.IsBarred && door.State == DoorState.Locked && HasKeyFor(door);
+        }
+
+        /// <summary>A key fits the door's lock and there is one in the pocket.</summary>
+        private bool CanLock(Door door)
+        {
+            return door.HasLock && HasKeyFor(door);
+        }
+
+        private bool HasKeyFor(Door door)
+        {
+            return door.HasLock && keys.Has(door.Lock);
         }
 
         private void Begin(Door door, double now)
@@ -204,8 +219,7 @@ namespace OsrDungeon
                 active = door;
                 aim.Reach(0.13f);
                 door.Close();
-                action = Action.Barring;
-                timedStartedAt = now;
+                StartSecuring(true, now);
                 return;
             }
 
@@ -216,52 +230,84 @@ namespace OsrDungeon
             }
 
             active = door;
-            aim.Reach(0.13f);
-            if (door.IsBarred || door.State == DoorState.Closed || UsesKey(door))
+            if (!door.IsBarred && door.State == DoorState.Closed)
             {
-                action = Action.Timed;
-                timedUsesKey = UsesKey(door);
-                timedStartedAt = now;
-                timedEndsAt = now + door.OpenDuration;
-                status = door.IsBarred ? "Lifting the bar..." : timedUsesKey ? "Turning the key..." : "Opening...";
+                // A tap opens the door, a hold secures it: decided when the press ends or runs long.
+                StartSecuring(false, now);
                 return;
             }
 
+            if (door.IsBarred || UsesKey(door))
+            {
+                BeginTimed(door, now);
+                return;
+            }
+
+            aim.Reach(0.13f);
             action = Action.Picking;
             door.Picking.Start(now);
             UpdatePicking(false, now);
         }
 
+        private void StartSecuring(bool fromOpen, double now)
+        {
+            action = Action.Securing;
+            securingFromOpen = fromOpen;
+            timedStartedAt = now;
+        }
+
+        private void BeginTimed(Door door, double now)
+        {
+            aim.Reach(0.13f);
+            action = Action.Timed;
+            timedUsesKey = UsesKey(door);
+            timedStartedAt = now;
+            timedEndsAt = now + door.OpenDuration;
+            status = door.IsBarred ? "Lifting the bar..." : timedUsesKey ? "Turning the key..." : "Opening...";
+        }
+
         private void CompleteTimed(double now)
         {
             action = Action.None;
-            if (timedUsesKey && !keys.TryUse())
-            {
-                Feedback("No key left.", now);
-                return;
-            }
-
             active.Open();
             Feedback("Door open", now);
         }
 
-        private float UpdateBarring(bool held, double now)
+        private float UpdateSecuring(bool held, double now)
         {
+            bool tapping = !securingFromOpen && now - timedStartedAt < tapDuration;
             if (!held)
             {
                 action = Action.None;
-                Feedback("Door closed", now);
+                if (securingFromOpen)
+                    Feedback("Door closed", now);
+                else if (tapping)
+                    BeginTimed(active, now);
                 return -1f;
             }
 
-            float progress = Progress(timedStartedAt, timedStartedAt + barHoldDuration, now);
+            if (tapping)
+                return -1f;
+
+            bool locking = CanLock(active);
+            float duration = locking ? active.KeyTurnDuration : barHoldDuration;
+            float progress = Progress(timedStartedAt, timedStartedAt + duration, now);
             if (progress < 1f)
                 return progress;
 
             action = Action.None;
             aim.Reach(0.13f);
-            active.Bar(body.position);
-            Feedback("Door barred", now);
+            if (locking)
+            {
+                active.LockWithKey();
+                Feedback("Door locked", now);
+            }
+            else
+            {
+                active.Bar(body.position);
+                Feedback("Door barred", now);
+            }
+
             return -1f;
         }
 
@@ -311,7 +357,10 @@ namespace OsrDungeon
 
             Action interrupted = action;
             action = Action.None;
-            Feedback(interrupted == Action.Barring ? "Door closed"
+            if (interrupted == Action.Securing && !securingFromOpen)
+                return;
+
+            Feedback(interrupted == Action.Securing ? "Door closed"
                 : active.State == DoorState.Locked && active.Picking.Reached > 0
                 ? "Attempt paused. Come back to continue."
                 : "Interrupted.", Time.timeAsDouble);
@@ -328,8 +377,12 @@ namespace OsrDungeon
                 case Action.Timed:
                     message = status;
                     break;
-                case Action.Barring:
-                    message = "Door closed\nKeep holding to bar it";
+                case Action.Securing:
+                    if (!securingFromOpen && now - timedStartedAt < tapDuration)
+                        message = Describe(active, binding, out actionable);
+                    else
+                        message = CanLock(active) ? "Turning the key...\nKeep holding to lock"
+                            : securingFromOpen ? "Door closed\nKeep holding to bar it" : "Keep holding to bar the door";
                     break;
                 case Action.Picking:
                     message = feedbackShown ? feedback : $"{active.Lock.DisplayName} lock\n{binding}  when the needle is in gold";
@@ -375,7 +428,7 @@ namespace OsrDungeon
 
         private string Describe(Door door, string binding, out bool actionable)
         {
-            string name = door.State == DoorState.Locked ? $"{door.Lock.DisplayName} lock" : "Door";
+            string name = door.HasLock ? $"{door.Lock.DisplayName} lock" : "Door";
             actionable = false;
             if (!focusedInReach)
                 return $"{name}\nToo far to reach";
@@ -383,14 +436,17 @@ namespace OsrDungeon
                 return "Door\nBarred from the other side";
 
             actionable = true;
+            string title = door.HasLock ? name + "\n" : string.Empty;
+            string secure = CanLock(door) ? $"Hold  Lock it with the {door.Lock.DisplayName} key"
+                : door.HasLock ? $"Hold  Bar it (no {door.Lock.DisplayName} key)" : "Hold  Bar it";
             if (door.IsOpen)
-                return $"{binding}  Close the door\nHold  Bar it";
+                return $"{title}{binding}  Close the door\n{secure}";
             if (door.IsBarred)
                 return $"Barred door\n{binding}  Lift the bar";
             if (door.State == DoorState.Closed)
-                return $"{binding}  Open the door";
+                return $"{title}{binding}  Open the door\n{secure}";
             if (UsesKey(door))
-                return $"{name}\n{binding}  Unlock with a key ({keys.Count} left)";
+                return $"{name}\n{binding}  Unlock with the {door.Lock.DisplayName} key";
             return door.Picking.Reached > 0
                 ? $"{name}\n{binding}  Keep picking the lock"
                 : $"{name}\n{binding}  Pick the lock";

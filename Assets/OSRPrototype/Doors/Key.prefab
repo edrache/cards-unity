@@ -141,3 +141,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80f233eaf81aa479691ffa6be3480b7b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.KeyPickup
+  lockProfile: {fileID: 0}
+  sprite: {fileID: 2656438140317787969}

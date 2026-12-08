@@ -38,6 +38,13 @@ namespace OsrDungeon
         public bool IsOpen => State == DoorState.Open;
         public LockProfile Lock => lockProfile;
 
+        /// <summary>True when the door has a working lock that a key fits (it may be unlocked right now).</summary>
+        public bool HasLock => lockProfile != null && lockProfile.HasTumblers;
+
+
+        /// <summary>Seconds a key takes to turn in this door's lock, either way.</summary>
+        public float KeyTurnDuration => HasLock ? lockProfile.KeyOpenDuration : openDuration;
+
         /// <summary>Lock-picking progress; kept for the door's lifetime so walking away never resets it.</summary>
         public LockAttempt Picking { get; private set; }
 
@@ -93,6 +100,17 @@ namespace OsrDungeon
         public void Close()
         {
             State = DoorState.Closed;
+            ApplyState();
+        }
+
+        /// <summary>Turns a key in a closed door's lock. Picking starts over: the tumblers are set anew.</summary>
+        public void LockWithKey()
+        {
+            if (State != DoorState.Closed || IsBarred || !HasLock)
+                return;
+
+            State = DoorState.Locked;
+            Picking = new LockAttempt(lockProfile.CreateWindows());
             ApplyState();
         }
 

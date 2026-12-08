@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using OsrDungeon.Generation;
 using UnityEngine;
 using UnityEngine.Tilemaps;
@@ -37,6 +38,7 @@ namespace OsrDungeon
         [Header("Doors and keys")]
         [Tooltip("What fills each doorway, picked by weight from the dungeon seed. Leave Prefab empty for a bare doorway.")]
         [SerializeField] private DoorVariant[] doorVariants = new DoorVariant[0];
+        [Tooltip("Each key takes the lock type of the locked doors placed, in turn, so every lock type gets a key.")]
         [SerializeField] private KeyPickup keyPrefab;
         [SerializeField, Min(0)] private int keyCount = 8;
         [Tooltip("Parent for spawned doors and keys.")]
@@ -157,6 +159,8 @@ namespace OsrDungeon
             MoveTo(startItem, itemCell);
         }
 
+        private readonly List<LockProfile> placedLockTypes = new List<LockProfile>();
+
         private void PlaceDoors(DungeonLayout layout)
         {
             if (doorVariants.Length == 0)
@@ -188,16 +192,24 @@ namespace OsrDungeon
                 Quaternion rotation = site.VerticalWall ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.identity;
                 Door door = Instantiate(prefab, CellCenter(site.Cell, prefab.transform.position.z), rotation, contentRoot);
                 door.SetWidth(tilesPerCell);
+                if (door.State == DoorState.Locked && !placedLockTypes.Contains(door.Lock))
+                    placedLockTypes.Add(door.Lock);
             }
         }
 
         private void PlaceKeys(DungeonLayout layout)
         {
-            if (keyPrefab == null)
+            if (keyPrefab == null || placedLockTypes.Count == 0)
                 return;
 
+            // Doors are placed in site order, so the list order (and the key types) follow the seed.
+            int index = 0;
             foreach (GridPoint cell in DoorPlanner.PickKeyCells(layout, keyCount, seed))
-                Instantiate(keyPrefab, CellCenter(cell, keyPrefab.transform.position.z), Quaternion.identity, contentRoot);
+            {
+                KeyPickup key = Instantiate(keyPrefab, CellCenter(cell, keyPrefab.transform.position.z), Quaternion.identity, contentRoot);
+                key.Configure(placedLockTypes[index % placedLockTypes.Count]);
+                index++;
+            }
         }
 
         /// <summary>World centre of a generator cell's tile block.</summary>

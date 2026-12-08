@@ -40,7 +40,6 @@ namespace OsrDungeon
             move.Disable();
             interact.Disable();
             movement = Vector2.zero;
-            Cursor.visible = true;
         }
 
         private void OnDestroy()
@@ -55,17 +54,18 @@ namespace OsrDungeon
 
             bool pressed = interact.WasPressedThisFrame();
             bool pointerInput = interact.activeControl?.device is Mouse;
-            // The reticle is the cursor in the world; the system cursor only shows over the interface.
-            bool overInterface = aim.HasPointer && aim.IsPointerOverInterface();
-            Cursor.visible = overInterface;
-            reticle.SetHidden(overInterface);
-            if (overInterface && pointerInput)
+            // The reticle is the cursor in the world. While the system cursor is free (after Escape) mouse
+            // clicks belong to the interface, and the click that captures the mouse again does nothing else.
+            bool pointerFree = aim.HasPointer && !aim.Captured;
+            reticle.SetHidden(pointerFree);
+            bool ignoreMouse = pointerInput && (pointerFree || aim.CapturedThisFrame);
+            if (ignoreMouse)
                 pressed = false;
-            bool held = interact.IsPressed() && !(overInterface && pointerInput);
+            bool held = interact.IsPressed() && !ignoreMouse;
 
             bool requireAim = aim.HasPointer && !(interact.activeControl?.device is Gamepad);
             bool aimedAtDoor = doors.UpdateFocus(requireAim);
-            hands.PreviewPole(!overInterface && !aimedAtDoor);
+            hands.PreviewPole(!pointerFree && !aimedAtDoor);
             if (doors.Handle(pressed, held, requireAim) || !pressed)
                 return;
 
