@@ -1,10 +1,10 @@
 # The lantern at the bend
 
-Two static directions for the same overhead encounter. The single light reveals a chain, a pressure plate, worn bedrock and a few coins through a gap. The diagonal shadow at the corner conceals most of the chest. Keep the floor continuous across tile boundaries. The four-point plate should stand out by its regular cut and recessed mark.
+Three static directions for the same overhead encounter. The single light reveals a chain, a pressure plate, worn bedrock and a few coins through a gap. The diagonal shadow at the corner conceals most of the chest. Keep the floor continuous across tile boundaries. The four-point plate should stand out by its regular cut and recessed mark.
 
-[Ink engraving](01-ink.png) · [Limited-palette pixel art](02-pixel.png)
+[Ink engraving](01-ink.png) · [Limited-palette pixel art](02-pixel.png) · [Painted colour](03-painted.png)
 
-These are concept illustrations based on a visibility blockout. Their shadows and highlights are illustrative. Neither image is a screenshot of a running Unity shader.
+These are concept illustrations based on a visibility blockout. Their shadows and highlights are illustrative. None of the images is a screenshot of a running Unity shader.
 
 ## Material studies
 
