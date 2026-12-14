@@ -1,6 +1,8 @@
 # OSR Dungeon visual directions
 
-**Current review** — [Compare the four overhead concepts](overhead/index.html) with the [original Unity capture](overhead/00-unity.png) from Gym, Chapel and Crypt. Keep the existing vertical orthographic camera. The earlier boards below are references for materials and poses only.
+**Current review** — [Test the orthographic rotation and wall edges](plan-view/index.html). These four interactive OSR studies supersede the earlier mockups for camera and character decisions. See [Unity notes](plan-view/README.md).
+
+**Earlier screenshot studies** — [Compare the four overhead concepts](overhead/index.html) with the [original Unity capture](overhead/00-unity.png) from Gym, Chapel and Crypt. Keep the existing vertical orthographic camera. The earlier boards below are references for materials and poses only.
 
 The overhead concepts are illustrative edits of a reduced copy of the 4K Play Mode frame. They omit station labels and brighten the surroundings. Object sizes and lighting vary slightly. Preserve the actual camera, gameplay visibility, collisions and routes in Unity, including the side passages shown as water in the flooded concept.
 

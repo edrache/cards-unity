@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSR Dungeon • Orthographic studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#e5e0d6;background:#100f11;font:15px system-ui}
+main{width:min(96vw,max(760px,calc((100svh - 160px)*1.778)));margin:18px auto}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font:normal 23px Georgia;margin:0}
+button{color:inherit;background:#211f23;border:1px solid #494349;border-radius:4px;padding:8px 11px;font:inherit;cursor:pointer}
+button:hover{border-color:#edb46e}
+button[aria-pressed=true]{color:#171310;background:#edb46e}
+canvas{display:block;width:100%;margin:12px auto;aspect-ratio:16/9;touch-action:none;cursor:crosshair}
+footer{color:#bab4ae;font-size:14px}
+</style>
+<main>
+<header><h1>OSR Dungeon &nbsp; / &nbsp; 90°</h1><nav id="styles">
+<button>1 · Pen &amp; ink</button><button>2 · Eight colours</button>
+<button>3 · Chiaroscuro</button><button>4 · Cut shadows</button></nav></header>
+<canvas width="1280" height="720" aria-label="Overhead crypt. Move the pointer or use the arrow keys to turn."></canvas>
+<footer><span>Move pointer or use ← → to turn &nbsp; · &nbsp; <output></output></span>
+<nav><button id="side">Switch sides</button><button id="pose">Fall</button><button id="faces" aria-pressed="true">Wall edges</button><button id="guide" aria-pressed="false">Tile grid</button></nav></footer>
+</main>
+<script src="details.js"></script><script src="study.js"></script>
+</html>
