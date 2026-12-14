@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSR Dungeon · Chapel and Crypt</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c0c10;color:#e8dfd3;font:15px system-ui}
+main{width:min(96vw, calc((100svh - 150px)*16/9));min-width:min(96vw,700px);margin:18px auto}
+header,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1{font:normal 24px Georgia;margin:0}
+button,a{color:inherit;font:inherit}
+button{border:1px solid #474349;border-radius:4px;padding:8px 12px;background:#1a191e;cursor:pointer}
+button:hover{border-color:#edb46e}
+button[aria-pressed=true]{color:#171310;background:#edb46e}
+figure{margin:14px 0;display:grid;background:black}
+img{grid-area:1/1;width:100%;aspect-ratio:16/9;object-fit:contain;visibility:hidden}
+img.active{visibility:visible}
+footer{color:#bab4ae;font-size:14px}
+a{color:#edb46e}
+</style>
+<main>
+<header><h1>Chapel and Crypt</h1><nav aria-label="Art direction"></nav></header>
+<figure>
+<img src="00-unity.png" alt="Unity capture">
+<img src="01-royal-crypt.png" alt="Royal crypt" class="active">
+<img src="02-ink-archive.png" alt="Ink archive">
+<img src="03-flooded-cloister.png" alt="Flooded cloister">
+<img src="04-clockwork-foundry.png" alt="Clockwork foundry">
+</figure>
+<footer><span>0–4 or ← → to switch · Hold the image to see the original</span><a href="01-royal-crypt.png">Open PNG ↗</a></footer>
+</main>
+<script>
+const frames = [...document.images];
+const link = document.querySelector('a');
+let selected = 1;
+const buttons = frames.map((frame,i) => {
+  const button = document.createElement('button');
+  button.textContent = i + ' · ' + frame.alt;
+  button.onclick = () => select(i);
+  document.querySelector('nav').append(button);
+  return button;
+});
+function show(i) {
+  frames.forEach((frame,k) => frame.classList.toggle('active',i === k));
+}
+function select(i) {
+  selected = (i + frames.length) % frames.length;
+  buttons.forEach((b,k) => b.setAttribute('aria-pressed',String(selected === k)));
+  link.href = frames[selected].src;
+  show(selected);
+}
+document.addEventListener('keydown',e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (/^[0-4]$/.test(e.key)) select(Number(e.key));
+  if (e.key === 'ArrowRight') select(selected + 1);
+  if (e.key === 'ArrowLeft') select(selected - 1);
+});
+const stage = document.querySelector('figure');
+stage.onpointerdown = e => {
+  if (e.button !== 0) return;
+  stage.setPointerCapture(e.pointerId);
+  show(0);
+};
+stage.ondragstart = () => false;
+stage.onlostpointercapture = () => show(selected);
+select(1);
+</script>
+</html>

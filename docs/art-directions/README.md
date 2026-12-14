@@ -1,5 +1,9 @@
 # OSR Dungeon visual directions
 
+**Current review** — [Compare the four overhead concepts](overhead/index.html) with the [original Unity capture](overhead/00-unity.png) from Gym, Chapel and Crypt. Keep the existing vertical orthographic camera. The earlier boards below are references for materials and poses only.
+
+The overhead concepts are illustrative edits of a reduced copy of the 4K Play Mode frame. They omit station labels and brighten the surroundings. Object sizes and lighting vary slightly. Preserve the actual camera, gameplay visibility, collisions and routes in Unity, including the side passages shown as water in the flooded concept.
+
 These are concept illustrations for review. Each uses a deliberately closer, more oblique view than the current overhead camera to show the full body. The pose strips illustrate movement without equipment. Test the chosen look at gameplay zoom with both tools equipped before producing a tileset.
 
 ## 1. Royal crypt · pixel art
