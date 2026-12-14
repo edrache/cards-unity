@@ -15,6 +15,12 @@ These are concept illustrations based on a visibility blockout. Their shadows an
 
 Each 384 × 384 pair shares a footprint and centre. The preview columns move a point light from left to right. The upper row maps shading to ink hatching, the lower row to stepped colours. These offline samples use the same surface normals for both styles. They demonstrate local relief only.
 
-## Unity integration notes
+## Painted delver in Unity
 
-Keep the orthographic camera fixed. Test a lit sprite with its normal texture assigned as the secondary texture named _NormalMap. Check its orientation with a moving lantern. The Gym lantern currently has normal map quality Disabled. Test Accurate on the lantern for this material comparison. Keep the existing visibility and shadow casting logic independent from surface normals. Mask occluded areas to black even when the lightest ink or palette treatment would otherwise lift them. Test the final sprite size for flicker along bevels and metal edges.
+Open `OSRPrototype`, `Gym` or `MegadungeonPlay` and enter Play mode. Scroll to inspect the stitched hood and the separate arm and leg segments. Pick up the pole to see the right hand reach towards the probe point. Use **OSR → Preview Knockdown** to run a full knockdown and recovery in place. This uses the same timed movement and interaction lock as a hit in the Gym. The preview does not save scene changes.
+
+[Walking and recovery](unity/delver.mp4) · [Standing](unity/standing.png) · [Prone](unity/prone.png)
+
+These are Play mode camera captures from `OSRPrototype` at a closer zoom, without the screen-space HUD. A test driver supplies motion, aim and the knockdown trigger. The game animates the delver in the XY plane with an orthographic camera looking straight down. The collision body stays upright while the visual joints bend.
+
+The painted sprites live in `Assets/OSRPrototype/Painted`. Materials use the secondary texture named `_NormalMap` and the lantern uses Accurate normal mapping. A colour cookie shifts the light from gold to violet. The floor samples an 11 × 11 section of continuous rock across the existing collision grid. Wall pieces rotate to expose their carved edges on both sides. Floor details use a local sprite pool and the dungeon seed. They have no colliders or gameplay effects.

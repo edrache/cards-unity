@@ -12,18 +12,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 09e68e794020d4937bf9b75efc1f0b8c, type: 3}
   m_Name: Delver_Default
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DelverProfile
+  limbs:
+    sleeve: {fileID: 1933894227, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
+    bracer: {fileID: -323044204, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
+    pauldron: {fileID: 1835532408, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
+    thigh: {fileID: 790687049, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
+    shin: {fileID: 508191670, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
+    boot: {fileID: -1266680371, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
+    shadow: {fileID: 641635172, guid: 54ba87d6a772e47c7aeb65dabea599f2, type: 3}
   moveSpeed: 3.2
   pickupRange: 0.85
   poleRange: 2.5
   throwRange: 4
   throwFlightTime: 0.35
   throwArcHeight: 0.5
-  stepLength: 0.36
+  stepLength: 0.51
   fullSwaySpeed: 3.2
   swayResponse: 7
-  shoulderRoll: 3
+  shoulderRoll: 5
   sideShift: 0.01
-  stepBob: 0.015
+  stepBob: 0.037
   lean: 0.015
   turnLag: 0.09
   maxTurnLag: 15
@@ -32,11 +40,11 @@ MonoBehaviour:
   headInertia: 0.003
   maxHeadOffset: 0.03
   headCounterRoll: 0.6
-  handSwing: 0.025
+  handSwing: 0.046
   breathing: 0.01
   breathsPerSecond: 0.28
   knockdownDuration: 5
-  downTint: {r: 0.4117647, g: 0.4117647, b: 0.47058824, a: 1}
+  downTint: {r: 0.78, g: 0.74, b: 0.81, a: 1}
   hitFlash: {r: 0.92156863, g: 0.3137255, b: 0.27450982, a: 1}
   fadeDuration: 0.6
   teleportVanish: 0.15

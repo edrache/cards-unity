@@ -223,7 +223,7 @@ Transform:
   m_GameObject: {fileID: 240412986}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.25, y: 0.105, z: 0}
+  m_LocalPosition: {x: 0.26, y: 0.164, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -331,7 +331,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 4.65
+  orthographic size: 2.55
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -763,18 +763,18 @@ MonoBehaviour:
   m_LightType: 3
   m_BlendStyleIndex: 0
   m_FalloffIntensity: 0.5
-  m_Color: {r: 1, g: 0.7647059, b: 0.5058824, a: 1}
-  m_Intensity: 1.2
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 2.85
   m_LightVolumeIntensity: 1
   m_LightVolumeEnabled: 0
   m_ApplyToSortingLayers: 00000000
   m_LightCookieSprite: {fileID: 0}
-  m_DeprecatedPointLightCookieSprite: {fileID: 0}
+  m_DeprecatedPointLightCookieSprite: {fileID: 1776070138, guid: 47215daa549c64759b730f59fee7bd48, type: 3}
   m_LightOrder: 0
   m_AlphaBlendOnOverlap: 0
   m_OverlapOperation: 0
-  m_NormalMapDistance: 3
-  m_NormalMapQuality: 2
+  m_NormalMapDistance: 2.1
+  m_NormalMapQuality: 1
   m_UseNormalMap: 0
   m_ShadowsEnabled: 1
   m_ShadowIntensity: 1
@@ -787,7 +787,7 @@ MonoBehaviour:
     m_Extent: {x: 0.9985302, y: 0.99853027, z: 0}
   m_PointLightInnerAngle: 360
   m_PointLightOuterAngle: 360
-  m_PointLightInnerRadius: 0.35
+  m_PointLightInnerRadius: 0.46
   m_PointLightOuterRadius: 4
   m_ShapeLightParametricSides: 5
   m_ShapeLightParametricAngleOffset: 0
@@ -808,7 +808,7 @@ Transform:
   m_GameObject: {fileID: 670459076}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.085, y: -0.015, z: 0}
+  m_LocalPosition: {x: 0.103, y: -0.063, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1237,9 +1237,9 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 5
+  m_SortingOrder: 8
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -6731586619869096048, guid: 7f51b8ead8424c6983232186a2390c65, type: 3}
+  m_Sprite: {fileID: 3517734, guid: a1c047fb5c1434f4abb139625eb648ac, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -1499,7 +1499,7 @@ Transform:
   m_GameObject: {fileID: 894784044}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0.15643448, w: 0.98768836}
-  m_LocalPosition: {x: -0.025, y: -0.025, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1552,14 +1552,14 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 5
+  m_SortingOrder: 9
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7743247325308952274, guid: 763b00245eae4b5e8bc94ab3dcec79eb, type: 3}
+  m_Sprite: {fileID: -2096300028, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 1
   m_FlipY: 0
   m_DrawMode: 1
-  m_Size: {x: 0.19, y: 0.32}
+  m_Size: {x: 0.125, y: 0.139}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -2194,7 +2194,7 @@ Transform:
   m_GameObject: {fileID: 1418289631}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.25, y: 0.105, z: 0}
+  m_LocalPosition: {x: -0.236, y: 0.201, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2281,14 +2281,14 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 7
+  m_SortingOrder: 10
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 1425850522983018513, guid: 763b00245eae4b5e8bc94ab3dcec79eb, type: 3}
+  m_Sprite: {fileID: -381439776, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
-  m_DrawMode: 0
-  m_Size: {x: 0.5, y: 0.5}
+  m_DrawMode: 1
+  m_Size: {x: 0.373, y: 0.371}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -2319,7 +2319,7 @@ Transform:
   m_GameObject: {fileID: 1524885107}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.065, y: 0.105, z: 0}
+  m_LocalPosition: {x: -0.102, y: 0.14, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2372,14 +2372,14 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 8
+  m_SortingOrder: 11
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -4223155381671036703, guid: 7f51b8ead8424c6983232186a2390c65, type: 3}
+  m_Sprite: {fileID: -765342302, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
   m_Color: {r: 1, g: 0.9490196, b: 0.85882354, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 1
-  m_Size: {x: 0.2, y: 0.24}
+  m_Size: {x: 0.178, y: 0.218}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -2564,6 +2564,8 @@ GameObject:
   - component: {fileID: 1592360757}
   - component: {fileID: 1592360759}
   - component: {fileID: 1592360758}
+  - component: {fileID: 1592360763}
+  - component: {fileID: 1592360764}
   - component: {fileID: 1592360760}
   m_Layer: 0
   m_Name: Delver
@@ -2943,7 +2945,7 @@ Transform:
   m_GameObject: {fileID: 1664819165}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: -0.15643448, w: 0.98768836}
-  m_LocalPosition: {x: 0.025, y: -0.025, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2996,14 +2998,14 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 5
+  m_SortingOrder: 9
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7743247325308952274, guid: 763b00245eae4b5e8bc94ab3dcec79eb, type: 3}
+  m_Sprite: {fileID: -2096300028, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 1
-  m_Size: {x: 0.19, y: 0.32}
+  m_Size: {x: 0.125, y: 0.139}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -3563,7 +3565,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -6731586619869096048, guid: 7f51b8ead8424c6983232186a2390c65, type: 3}
+  m_Sprite: {fileID: 3517734, guid: a1c047fb5c1434f4abb139625eb648ac, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -3745,12 +3747,12 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 6
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -1557807375531961817, guid: 763b00245eae4b5e8bc94ab3dcec79eb, type: 3}
+  m_Sprite: {fileID: 2131143495, guid: 752b778cd3a71424a94769726e0317e0, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 1
-  m_Size: {x: 0.73, y: 0.73}
+  m_Size: {x: 0.399, y: 0.336}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -4114,7 +4116,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.CameraFollow
   target: {fileID: 1592360755}
   smoothTime: 0.12
-  zoom: 4.65
+  zoom: 2.55
   scrollWheelZoom: 1
   scrollStep: 0.12
 --- !u!114 &6872000013
@@ -4402,6 +4404,7 @@ GameObject:
   - component: {fileID: 213251434679077887}
   - component: {fileID: 8936443413248518157}
   - component: {fileID: 4790942402374849459}
+  - component: {fileID: 6872000099}
   m_Layer: 0
   m_Name: Floor
   m_TagString: Untagged
@@ -4616,6 +4619,61 @@ MonoBehaviour:
   refreshInterval: 0.1
   hiddenColor: {r: 0, g: 0, b: 0, a: 1}
   fadeSpeed: 6
+--- !u!114 &6872000099
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6659905155395834595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b122f098c6b044b796423ee05119a87, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DungeonDressing
+  delver: {fileID: 1592360755}
+  walls: {fileID: 7439626566512036488}
+  compass: {fileID: -1192226128, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
+  chain: {fileID: -349078453, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
+  rubble: {fileID: -1290487488, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
+  remains:
+  - {fileID: 235294110, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
+  - {fileID: -441992499, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
+  - {fileID: 2106763209, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
+  - {fileID: -1290487488, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
+--- !u!114 &1592360763
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1592360750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1df70516300c40aba2d72da05f8d1f4, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.BoltTarget
+  tripsWires: 1
+--- !u!114 &1592360764
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1592360750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1c64234a9d504433bbc8d5dae8cce70, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DelverHold
+  target: {fileID: 1592360763}
+  hands: {fileID: 1592360756}
+  profile: {fileID: 11400000, guid: 9b50c1e5f26e94a3f931367e24817cda, type: 2}
+  tinted:
+  - {fileID: 2055939155}
+  - {fileID: 1467169031}
+  - {fileID: 1664819167}
+  - {fileID: 894784046}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

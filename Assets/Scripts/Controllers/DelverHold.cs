@@ -36,6 +36,11 @@ namespace OsrDungeon
         public bool IsBusy => mode != Mode.Free;
         public bool IsDown => mode == Mode.Down;
 
+        public KnockdownPose Pose => IsDown
+            ? KnockdownPose.Sample(Time.timeAsDouble - startedAt, endsAt - startedAt) : default;
+        public float StumbleAmount => mode == Mode.Stumbling
+            ? Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0, (float)(endsAt - startedAt), (float)(Time.timeAsDouble - startedAt))) : 0f;
+
         private void Awake()
         {
             if (profile == null)
@@ -61,6 +66,9 @@ namespace OsrDungeon
 
         private void OnDisable()
         {
+            if (restColors != null)
+                Tint(false, false);
+            mode = Mode.Free;
             if (target != null)
             {
                 target.Hit -= OnBolt;

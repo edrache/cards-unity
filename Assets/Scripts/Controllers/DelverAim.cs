@@ -39,6 +39,7 @@ namespace OsrDungeon
         private readonly List<RaycastResult> interfaceHits = new List<RaycastResult>();
         private PointerEventData pointerEvent;
         private Rigidbody2D body;
+        private DelverHold hold;
         private Vector3 rightRest;
         private double reachUntil;
         private float extension;
@@ -71,6 +72,7 @@ namespace OsrDungeon
             }
             body = GetComponent<Rigidbody2D>();
             rightRest = rightHand.localPosition;
+            TryGetComponent(out hold);
         }
 
         private void Start()
@@ -105,6 +107,8 @@ namespace OsrDungeon
             UpdateCapture();
             Vector2 origin = transform.position;
             float depth = dungeonCamera.WorldToScreenPoint(origin).z;
+            if (hold != null && hold.IsDown)
+                return;
             if (Captured)
                 pointerOffset += Mouse.current.delta.ReadValue() * (WorldUnitsPerPixel(depth) * profile.PointerSensitivity);
 

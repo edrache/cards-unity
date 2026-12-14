@@ -12,6 +12,15 @@ namespace OsrDungeon
     [CreateAssetMenu(menuName = "OSR/Profiles/Delver", fileName = "Delver_")]
     public sealed class DelverProfile : ScriptableObject
     {
+        [System.Serializable]
+        public sealed class Parts
+        {
+            public Sprite sleeve, bracer, pauldron, thigh, shin, boot, shadow;
+        }
+
+        [SerializeField] private Parts limbs;
+        public Parts Limbs => limbs;
+
         [Header("Movement")]
         [SerializeField, Min(0.1f)] private float moveSpeed = 3.2f;
 

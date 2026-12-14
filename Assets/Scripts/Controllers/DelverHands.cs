@@ -32,7 +32,9 @@ namespace OsrDungeon
         private DelverHold hold;
         private DelverTeleport teleport;
         private Trapdoor jammedIn;
-        private SpriteRenderer poleOnFloor;
+        private SpriteRenderer poleOnFloor, poleInHand, poleShade;
+        private Transform lampArt;
+        private Vector3 lampOffset;
         private InputAction lanternAction;
         private InputAction probeAction;
         private InputAction throwAction;
@@ -78,7 +80,18 @@ namespace OsrDungeon
             TryGetComponent(out teleport);
             aim = GetComponent<DelverAim>();
             poleOnFloor = loosePole.GetComponent<SpriteRenderer>();
+            poleInHand = carriedPole.GetComponent<SpriteRenderer>();
             lanternGrip = lantern.localPosition;
+            if (profile.Limbs?.shadow != null)
+            {
+                lampArt = lantern.GetComponentInChildren<SpriteRenderer>().transform;
+                lampOffset = lampArt.localPosition;
+                var glow = DelverLimbs.Make(lampArt, poleInHand.sharedMaterial, "Flame glow", profile.Limbs.shadow, -1);
+                glow.size = Vector2.one * .94f;
+                glow.color = new Color(1f, .55f, .245f, .57f);
+                poleShade = DelverLimbs.Make(carriedPole.transform, poleInHand.sharedMaterial, "Shaft shade", poleInHand.sprite, 1);
+                poleShade.color = new Color(.13f, .032f, .084f, .68f);
+            }
             lanternAction = actions.FindAction("Player/Lantern", throwIfNotFound: true).Clone();
             probeAction = actions.FindAction("Player/Probe", throwIfNotFound: true).Clone();
             throwAction = actions.FindAction("Player/Throw", throwIfNotFound: true).Clone();
@@ -362,6 +375,35 @@ namespace OsrDungeon
         public void SetUrgentHint(string hint)
         {
             urgentHint = hint ?? string.Empty;
+        }
+
+        private void LateUpdate()
+        {
+            if (lampArt != null)
+                lampArt.localPosition = HoldsLantern ? lampOffset : Vector3.zero;
+        }
+
+        // Called after the wrist has finished its swing and reach. Only the displayed shaft changes.
+        internal void AlignPole(float prone)
+        {
+            Vector2 origin = carriedPole.transform.parent.position;
+            Vector2 target = aim.HasPointer ? aim.PointerWorld : body.position + aim.Facing * 1.35f;
+            Vector2 tip = aim.GetPoleContact(target, PoleRange).Point;
+            Vector2 axis = tip - origin;
+            Vector2 resting = Quaternion.Euler(0, 0, -52f) * aim.Facing;
+            axis = Vector2.Lerp(axis, resting * .86f, prone);
+            float length = axis.magnitude;
+            Vector2 direction = length > .001f ? axis / length : aim.Facing;
+            const float handle = .14f;
+            poleInHand.size = new Vector2(length + handle, .14f);
+            carriedPole.transform.SetPositionAndRotation(origin + direction * ((length - handle) * .5f),
+                Quaternion.Euler(0f, 0f, Vector2.SignedAngle(Vector2.right, direction)));
+            if (poleShade != null)
+            {
+                poleShade.size = poleInHand.size;
+                poleShade.transform.position = carriedPole.transform.position +
+                    (carriedPole.transform.position - lantern.position).normalized * .045f - (Vector3)aim.Facing * .045f;
+            }
         }
 
         public void PreviewPole(bool visible)

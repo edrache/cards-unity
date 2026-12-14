@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 700eb770cf9c54120ac760064d572a65, type: 3}
   m_Name: Masonry
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DungeonTerrainTile
-  m_Sprite: {fileID: -868636516, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
+  m_Sprite: {fileID: 162729069, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Transform:
     e00: 1
@@ -36,32 +36,32 @@ MonoBehaviour:
   m_ColliderType: 2
   connectWalls: 1
   variants:
-  - {fileID: -868636516, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -1562488377, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 54605379, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -2010173195, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
+  - {fileID: 162729069, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: -1908100447, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: -1061279086, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 705314936, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
   ends:
-  - {fileID: 1004597445, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -1731917200, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 552565615, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 488385569, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
+  - {fileID: -1920029333, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 938558765, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: -405031595, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 657895199, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
   straights:
-  - {fileID: 1499048759, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 695492500, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -42693002, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -2102689785, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
+  - {fileID: -2047497818, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 599376709, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 770176289, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 134435899, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
   corners:
-  - {fileID: 1053552391, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -1612355138, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 580663825, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 1452291164, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
+  - {fileID: -1228467377, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 1771654211, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 1043353702, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 937291795, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
   junctions:
-  - {fileID: 1181401293, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -852852849, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -959899377, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -978759245, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
+  - {fileID: -95780924, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: -506406630, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 1428955900, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 602156547, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
   crossings:
-  - {fileID: 1161596538, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 2075307960, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: -309662306, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
-  - {fileID: 1355181958, guid: 2b253617bcf534c0594f0c23ec888901, type: 3}
+  - {fileID: 1300057115, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 2027919064, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 1172885499, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 54464908, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}

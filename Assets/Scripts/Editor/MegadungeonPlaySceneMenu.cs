@@ -89,7 +89,9 @@ namespace OsrDungeon.EditorTools
             config.FindProperty("startItem").objectReferenceValue = dungeon.transform.Find("Loose Ten-foot Pole");
             config.ApplyModifiedPropertiesWithoutUndo();
 
-            var follow = camera.AddComponent<CameraFollow>();
+            var follow = camera.GetComponent<CameraFollow>();
+            if (follow == null)
+                follow = camera.AddComponent<CameraFollow>();
             var followConfig = new SerializedObject(follow);
             followConfig.FindProperty("target").objectReferenceValue = player.transform;
             followConfig.ApplyModifiedPropertiesWithoutUndo();

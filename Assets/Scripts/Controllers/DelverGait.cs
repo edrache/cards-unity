@@ -36,6 +36,11 @@ namespace OsrDungeon
         private float phase;
         private float sway;
         private bool started;
+        private DelverHold hold;
+        private DelverHands hands;
+        private Vector2 travel = Vector2.up;
+        private DelverLimbs left, right;
+        private SpriteRenderer contact, cast, torsoRenderer;
         // Steps overlap at a run; each plays on its own source so a new pitch never bends the previous tail.
         private const int FootstepVoices = 4;
         private readonly AudioSource[] footstepSources = new AudioSource[FootstepVoices];
@@ -56,6 +61,20 @@ namespace OsrDungeon
             headScale = head.localScale;
             if (leftHand != null)
                 leftHandRest = leftHand.localPosition;
+
+            TryGetComponent(out hold);
+            TryGetComponent(out hands);
+            if (profile.Limbs?.sleeve != null)
+            {
+                torsoRenderer = torso.GetComponent<SpriteRenderer>();
+                Material material = torsoRenderer.sharedMaterial;
+                contact = DelverLimbs.Make(rig, material, "Contact shade", profile.Limbs.shadow, 0);
+                contact.color = new Color(.07f, .022f, .095f, .89f);
+                cast = DelverLimbs.Make(rig, material, "Hood shade", head.GetComponent<SpriteRenderer>().sprite, 1);
+                cast.color = new Color(.065f, .018f, .095f, .36f);
+                left = new DelverLimbs(rig, -1, material, profile.Limbs);
+                right = new DelverLimbs(rig, 1, material, profile.Limbs);
+            }
 
             // Steps change the pitch of their sources, so they get their own: other sounds of the delver keep
             // their natural pitch.
@@ -143,12 +162,48 @@ namespace OsrDungeon
             head.localScale = headScale * (1f + stride * profile.StepBob * 0.5f * sway + breath * 0.5f);
 
             // Hands swing opposite to each other and ride along with the shoulders.
-            float swing = step * profile.HandSwing * sway;
+            float swing = Mathf.Sin(phase - .35f) * profile.HandSwing * sway;
             Quaternion shoulders = Quaternion.Euler(0f, 0f, roll);
             if (leftHand != null)
                 leftHand.localPosition = SwingHand(leftHandRest, -swing, shoulders, torsoOffset);
             if (rightHand != null)
                 rightHand.localPosition = SwingHand(rightHand.localPosition, swing, shoulders, torsoOffset);
+
+            if (left != null)
+            {
+                KnockdownPose fall = hold != null ? hold.Pose : default;
+                float down = fall.Prone;
+                float stumble = hold != null ? hold.StumbleAmount : 0f;
+                torso.localPosition += Vector3.up * (.045f * stumble - .028f * down);
+                torso.localRotation *= Quaternion.Euler(0, 0, -13 * down + 6 * fall.Impact);
+                torso.localScale = Vector3.Scale(torso.localScale,
+                    new Vector3(1 + .11f * fall.Impact, 1 + .48f * down, 1));
+                head.localPosition += Vector3.up * (.16f * down + .055f * stumble);
+                head.localScale *= 1f - .12f * down + .08f * fall.Impact;
+                head.localRotation *= Quaternion.Euler(0, 0, 26 * down + 12 * stumble);
+                leftHand.localPosition += new Vector3(-.045f, .074f) * (fall.Brace + stumble)
+                    + new Vector3(-.052f * down, breath - .146f * down, 0);
+                if (hands != null && hands.HoldsLantern)
+                {
+                    // Keep the flame within the body collider, even at full extension by a wall.
+                    Vector2 grip = rig.InverseTransformPoint(hands.LanternPosition);
+                    leftHand.localPosition += (Vector3)(Vector2.ClampMagnitude(grip, .20f) - grip);
+                }
+                rightHand.localPosition += new Vector3(.052f, .134f) * (fall.Brace + stumble) + Vector3.right * (.041f * down);
+                contact.size = new Vector2(1.05f + .15f * fall.Impact, .85f + down * .54f);
+                Vector2 away = hands == null ? Vector2.down :
+                    -(Vector2)rig.InverseTransformPoint(hands.LanternPosition).normalized;
+                contact.transform.localPosition = (Vector3)(away * .085f) + Vector3.down * (.044f + .07f * down);
+                cast.transform.localPosition = head.localPosition + (Vector3)(away * Mathf.Lerp(.2f, .057f, down));
+                cast.transform.localRotation = head.localRotation;
+                cast.size = Vector2.one * (.42f - .085f * down);
+                if (speed > .01f)
+                    travel = localVelocity.normalized;
+                if (hands != null && hands.HoldsPole)
+                    hands.AlignPole(down);
+                left.Pose(torso, leftHand, travel, phase, sway, fall, torsoRenderer.color);
+                right.Pose(torso, rightHand, travel, phase, sway, fall, torsoRenderer.color);
+            }
         }
 
         private static Vector3 SwingHand(Vector3 position, float swing, Quaternion shoulders, Vector2 torsoOffset)
@@ -156,7 +211,6 @@ namespace OsrDungeon
             return shoulders * position + new Vector3(torsoOffset.x, torsoOffset.y + swing, 0f);
         }
 
-        /// <summary>Semi-implicit damped spring, stable for the frame times a game sees.</summary>
         private void PlayFootstep()
         {
             AudioClip[] clips = profile.Footsteps;

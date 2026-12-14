@@ -963,7 +963,7 @@ namespace OsrDungeon.EditorTools
                 mesh.text = text;
                 mesh.font = font;
                 mesh.fontSize = 48;
-                mesh.characterSize = 0.07f;
+                mesh.characterSize = 0.035f;
                 mesh.anchor = TextAnchor.MiddleCenter;
                 mesh.alignment = TextAlignment.Center;
                 mesh.color = new Color32(232, 214, 170, 200);

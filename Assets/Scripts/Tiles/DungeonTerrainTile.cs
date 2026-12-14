@@ -30,6 +30,7 @@ namespace OsrDungeon
         };
 
         [SerializeField] private bool connectWalls;
+        [SerializeField, Min(0)] private int patternWidth;
         [SerializeField] private Sprite[] variants;
         [SerializeField] private Sprite[] ends;
         [SerializeField] private Sprite[] straights;
@@ -41,6 +42,15 @@ namespace OsrDungeon
         {
             base.GetTileData(position, tilemap, ref tileData);
             var sprites = variants;
+
+            // Adjacent cells sample adjacent pieces of the painting, including at negative coordinates.
+            if (!connectWalls && patternWidth > 0 && sprites != null && sprites.Length == patternWidth * patternWidth)
+            {
+                int x = (position.x % patternWidth + patternWidth) % patternWidth;
+                int y = (position.y % patternWidth + patternWidth) % patternWidth;
+                tileData.sprite = sprites[y * patternWidth + x];
+                return;
+            }
 
             if (connectWalls)
             {
@@ -96,7 +106,7 @@ namespace OsrDungeon
             return mask;
         }
 
-        private static uint HashPosition(Vector3Int position, int seed)
+        internal static uint HashPosition(Vector3Int position, int seed)
         {
             // Mix the coordinates and the visual seed without advancing the layout generator.
             unchecked
