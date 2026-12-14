@@ -72,8 +72,8 @@ namespace OsrDungeon
                 contact.color = new Color(.07f, .022f, .095f, .89f);
                 cast = DelverLimbs.Make(rig, material, "Hood shade", head.GetComponent<SpriteRenderer>().sprite, 1);
                 cast.color = new Color(.065f, .018f, .095f, .36f);
-                left = new DelverLimbs(rig, -1, material, profile.Limbs);
-                right = new DelverLimbs(rig, 1, material, profile.Limbs);
+                left = new DelverLimbs(rig, leftHand, -1, material, profile.Limbs);
+                right = new DelverLimbs(rig, rightHand, 1, material, profile.Limbs);
             }
 
             // Steps change the pitch of their sources, so they get their own: other sounds of the delver keep

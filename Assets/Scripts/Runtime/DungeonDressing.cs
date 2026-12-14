@@ -10,16 +10,24 @@ namespace OsrDungeon
     {
         [SerializeField] private Transform delver;
         [SerializeField] private Tilemap walls;
+        [SerializeField] private int seed;
+        [SerializeField] private Sprite wallShade;
+        [SerializeField] private Sprite cornerShade;
+        [SerializeField] private Sprite ring;
+        [SerializeField] private Sprite web;
+        [SerializeField] private Sprite contactShade;
         [SerializeField] private Sprite compass;
         [SerializeField] private Sprite chain;
         [SerializeField] private Sprite rubble;
         [SerializeField] private Sprite[] remains;
 
         private readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
+        private int count;
+        private static readonly Vector3Int[] Faces = { Vector3Int.up, Vector3Int.right, Vector3Int.down, Vector3Int.left };
+        private static readonly Color Umber = new Color(.095f, .032f, .125f, .92f);
         private Tilemap floor;
         private Material material;
         private Vector3Int previous;
-        private int seed;
         private readonly List<(Vector3 position, float width)> placed = new List<(Vector3, float)>();
 
         private void Start()
@@ -27,10 +35,13 @@ namespace OsrDungeon
             floor = GetComponent<Tilemap>();
             material = GetComponent<TilemapRenderer>().sharedMaterial;
             var generator = GetComponentInParent<GeneratedDungeon>();
-            seed = generator != null ? generator.Seed : 0;
+            if (generator != null)
+                seed = generator.Seed;
             // Authored maps can still have sprites cached from the previous atlas.
             floor.RefreshAllTiles();
-            walls.RefreshAllTiles();
+            if (!walls.TryGetComponent(out DungeonTileSeed masonry))
+                masonry = walls.gameObject.AddComponent<DungeonTileSeed>();
+            masonry.Set(seed, floor);
             Refresh(floor.WorldToCell(delver.position));
         }
 
@@ -44,46 +55,105 @@ namespace OsrDungeon
         private void Refresh(Vector3Int center)
         {
             previous = center;
+            count = 0;
             placed.Clear();
-            // Reuse a bounded set even in a hundred-room dungeon. No Unity random state is consumed.
+            // The pool covers the lantern's throw and illumination radii, plus the refresh margin.
             for (int y = center.y - 20; y <= center.y + 20; y++)
+            for (int x = center.x - 20; x <= center.x + 20; x++)
             {
-                for (int x = center.x - 20; x <= center.x + 20; x++)
+                var cell = new Vector3Int(x, y, 0);
+                if (!IsFloor(cell))
+                    continue;
+
+                uint key = DungeonTerrainTile.HashPosition(cell, seed);
+                Vector3 point = floor.GetCellCenterWorld(cell);
+                int edges = 0;
+                for (int i = 0; i < Faces.Length; i++)
                 {
-                    uint key = DungeonTerrainTile.HashPosition(new Vector3Int(x, y, 0), seed);
-                    if (key % 7 != 0)
+                    if (!walls.HasTile(cell + Faces[i]))
                         continue;
-                    var cell = new Vector3Int(x, y, 0);
-                    if (!floor.HasTile(cell))
-                        continue;
-                    bool north = walls.HasTile(cell + Vector3Int.up);
-                    bool edge = north || walls.HasTile(cell + Vector3Int.left) ||
-                        walls.HasTile(cell + Vector3Int.down) || walls.HasTile(cell + Vector3Int.right);
-                    Vector3 point = floor.GetCellCenterWorld(cell);
-                    if (north && key % 3 == 0 && floor.HasTile(cell + Vector3Int.down))
-                        Stamp(chain, point + Vector3.down * .09f, .73f, 0, .9f);
-                    else if (edge)
-                        Stamp(rubble, point, .19f + key % 17 * .01f, key % 360, .77f);
-                    else if (key % 19 == 0 && ClearAround(cell))
-                        Stamp(compass, point, 1.21f, 0, .55f);
-                    else if (key % 5 == 0 && remains.Length > 0)
-                        Stamp(remains[key % remains.Length], point, .48f, key % 360, .88f);
+                    edges |= 1 << i;
+                    ShadeEdge(cell, point, i);
                 }
+                if (edges != 0)
+                    DressEdge(cell, point, edges, key);
+                else if (key % 79 == 0 && ClearAround(cell))
+                    Stamp(compass, point, 1.23f, 0, .63f);
+                else if (key % 42 == 0 && remains.Length > 0)
+                    Stamp(remains[(key >> 12) % remains.Length], point, .59f, (key >> 8) % 360, .94f);
             }
-            for (int i = placed.Count; i < pool.Count; i++)
+
+            for (int i = count; i < pool.Count; i++)
                 pool[i].enabled = false;
         }
+
+        private void ShadeEdge(Vector3Int cell, Vector3 point, int side)
+        {
+            // A strip on every exposed edge and one radial quarter at each convex corner.
+            // Only the clockwise end owns the quarter so adjacent faces never double it.
+            const float depth = .34f;
+            float width = floor.layoutGrid.cellSize.x;
+            Vector3Int normal = Faces[side];
+            Vector3Int tangent = Faces[(side + 1) % Faces.Length];
+            Vector3 center = point + (Vector3)normal * ((width - depth) * .5f);
+            Draw(wallShade, center, new Vector2(width, depth), -90 * side, Umber);
+            if (IsFloor(cell + tangent) && IsFloor(cell + tangent + normal))
+                Draw(cornerShade, center + (Vector3)tangent * ((width + depth) * .5f),
+                    Vector2.one * depth, -90 * side, Umber);
+        }
+
+        private void DressEdge(Vector3Int cell, Vector3 point, int edges, uint key)
+        {
+            for (int i = 0; i < Faces.Length; i++)
+            {
+                Vector3Int face = Faces[i];
+                Vector3Int next = Faces[(i + 1) % Faces.Length];
+                if (edges == ((1 << i) | (1 << ((i + 1) % 4))) && (key >> 12) % 3 != 1)
+                {
+                    Draw(web, point + (Vector3)(face + next) * .028f, Vector2.one * .47f,
+                        -90 * i, new Color(1f, .94f, .86f, .92f));
+                    return;
+                }
+                if (edges != 1 << i)
+                    continue;
+
+                if (key % 13 == 0 && (key >> 8) % 2 == 0 && IsFloor(cell - face) && IsFloor(cell - next))
+                {
+                    Stamp(chain, point - (Vector3)face * .086f - (Vector3)next * .18f,
+                        .85f, -90 * i, 1f, 2);
+                    return;
+                }
+                if (key % 9 == 0 && walls.HasTile(cell + face + next))
+                {
+                    Draw(ring, point + (Vector3)face * .235f, new Vector2(.189f, .218f),
+                        -90 * i, Color.white, 2);
+                    return;
+                }
+            }
+
+            if (key % 6 == 0 || (edges & (edges - 1)) != 0)
+            {
+                Vector3 edge = Vector3.zero;
+                for (int i = 0; i < Faces.Length; i++)
+                    if ((edges & (1 << i)) != 0)
+                        edge += (Vector3)Faces[i];
+                float width = .15f + (key >> 8) % 19 * .009f;
+                Stamp(rubble, point + edge * (.24f - width * .51f), width, key % 360, .9f);
+            }
+        }
+
+        private bool IsFloor(Vector3Int cell) => floor.HasTile(cell) && !walls.HasTile(cell);
 
         private bool ClearAround(Vector3Int cell)
         {
             for (int y = -1; y <= 1; y++)
                 for (int x = -1; x <= 1; x++)
-                    if (!floor.HasTile(cell + new Vector3Int(x, y, 0)))
+                    if (!IsFloor(cell + new Vector3Int(x, y, 0)))
                         return false;
             return true;
         }
 
-        private void Stamp(Sprite sprite, Vector3 position, float width, float angle, float opacity)
+        private void Stamp(Sprite sprite, Vector3 position, float width, float angle, float opacity, int order = -2)
         {
             foreach (var other in placed)
             {
@@ -92,22 +162,34 @@ namespace OsrDungeon
                     return;
             }
 
-            if (placed.Count == pool.Count)
+            placed.Add((position, width));
+            if (sprite != compass)
+                Draw(contactShade, position + Vector3.down * .035f, Vector2.one * (width * 1.26f), angle, Umber);
+            if (sprite == chain)
+                Draw(chain, position + Vector3.down * .036f, Vector2.one * width, angle, Umber);
+            Draw(sprite, position, new Vector2(width, width * sprite.rect.height / sprite.rect.width),
+                angle, new Color(1f, 1f, 1f, opacity), order);
+        }
+
+        private void Draw(Sprite sprite, Vector3 position, Vector2 size, float angle, Color tint, int order = -2)
+        {
+            if (sprite == null)
+                return;
+            if (count == pool.Count)
             {
-                var added = new GameObject("Floor detail").AddComponent<SpriteRenderer>();
+                var added = new GameObject("Masonry detail").AddComponent<SpriteRenderer>();
                 added.transform.SetParent(transform, false);
                 added.sharedMaterial = material;
-                added.sortingOrder = -2;
                 pool.Add(added);
             }
 
-            var detail = pool[placed.Count];
-            placed.Add((position, width));
+            var detail = pool[count++];
             detail.enabled = true;
             detail.sprite = sprite;
+            detail.sortingOrder = order;
             detail.transform.SetPositionAndRotation(position, Quaternion.Euler(0, 0, angle));
-            detail.transform.localScale = Vector3.one * (width / sprite.bounds.size.x);
-            detail.color = new Color(1, 1, 1, opacity);
+            detail.transform.localScale = new Vector3(size.x / sprite.bounds.size.x, size.y / sprite.bounds.size.y, 1f);
+            detail.color = tint;
         }
     }
 }

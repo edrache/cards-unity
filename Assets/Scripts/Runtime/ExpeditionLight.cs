@@ -70,7 +70,9 @@ namespace OsrDungeon
                 SoundEffects.PlayRandom(playerLight, profile.BurnOutSounds, profile.MixerGroup);
             }
             playerLight.pointLightOuterRadius = Mathf.Lerp(fullRadius * 0.45f, fullRadius, remaining);
-            playerLight.intensity = fullIntensity * Mathf.Clamp01(remaining * 5f) * DraftFlicker();
+            // Gentle flame motion leaves the burn timer, reach and draft response unchanged.
+            float flame = 1f + .055f * (Mathf.PerlinNoise(Time.time * 3.7f, .35f) - .5f);
+            playerLight.intensity = fullIntensity * Mathf.Clamp01(remaining * 5f) * DraftFlicker() * flame;
 
             int wholeSeconds = Mathf.CeilToInt(seconds);
             if (wholeSeconds != displayedSeconds)

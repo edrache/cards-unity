@@ -7,14 +7,19 @@ namespace OsrDungeon
     {
         private readonly SpriteRenderer shoulder, sleeve, forearm, thigh, shin, boot;
         private readonly float side;
+        private readonly Transform glove;
 
-        public DelverLimbs(Transform rig, float side, Material material, DelverProfile.Parts parts)
+        public DelverLimbs(Transform rig, Transform hand, float side, Material material, DelverProfile.Parts parts)
         {
             this.side = side;
+            // Rotate the glove independently of the grip that carries the lantern or pole.
+            var fingers = hand.GetComponentInChildren<SpriteRenderer>();
+            glove = fingers.transform;
+            fingers.flipX = side > 0;
             string prefix = side < 0 ? "Left " : "Right ";
-            thigh = Make(rig, material, prefix + "Thigh", parts.thigh, 2);
-            shin = Make(rig, material, prefix + "Shin", parts.shin, 2);
-            boot = Make(rig, material, prefix + "Boot", parts.boot, 3);
+            thigh = Make(rig, material, prefix + "Thigh", parts.thigh, 3);
+            shin = Make(rig, material, prefix + "Shin", parts.shin, 3);
+            boot = Make(rig, material, prefix + "Boot", parts.boot, 2);
             sleeve = Make(rig, material, prefix + "Sleeve", parts.sleeve, 4);
             forearm = Make(rig, material, prefix + "Forearm", parts.bracer, 5);
             shoulder = Make(rig, material, prefix + "Pauldron", parts.pauldron, 7);
@@ -40,8 +45,12 @@ namespace OsrDungeon
             Vector2 wrist = hand.localPosition;
             Vector2 elbow = (anchor + wrist) * .5f +
                 new Vector2(side * Mathf.Lerp(.113f, .062f, fall.Brace), -.126f + .109f * down);
+            // The hand sprite points down, with the cuff at its upper edge.
+            Vector2 forearmAxis = wrist - elbow;
+            glove.localRotation = Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.down, forearmAxis));
+            glove.localPosition = (Vector3)(forearmAxis.normalized * -.026f);
             Span(sleeve, anchor, elbow, .149f, tint);
-            Span(forearm, elbow, wrist, .126f, tint);
+            Span(forearm, elbow, wrist - forearmAxis.normalized * .046f, .126f, tint);
             Place(shoulder, anchor, Vector2.one * .186f, torso.localRotation, tint);
 
             // The stance foot travels backwards in local space while the other passes it.
@@ -53,11 +62,16 @@ namespace OsrDungeon
             Vector2 knee = (hip + ankle) * .5f + new Vector2(side * (.028f + lift * .046f + down * (side > 0 ? .086f : .012f)),
                 .045f * (1 - down) + lift * .064f);
             Span(thigh, hip, knee, .136f, tint);
-            Span(shin, knee, ankle, .101f, tint);
-            float turn = Vector2.SignedAngle(Vector2.up, travel);
-            float toe = Mathf.Clamp(turn, -48f, 48f) * weight * Mathf.Abs(travel.x);
-            Place(boot, ankle, new Vector2(.124f, .181f) * (1 + lift * .14f),
-                Quaternion.Euler(0, 0, toe - side * (7 + down * 117)), tint);
+            // The boot pivots inside the collar, one third of its length behind the centre.
+            // Use opposite arcs on the two sides so neither foot flips at the 180 degree boundary.
+            float toe = -Mathf.Asin(Mathf.Clamp(travel.x, -1, 1)) * Mathf.Rad2Deg * .5f * weight - side * 7f;
+            float shinAngle = Vector2.SignedAngle(Vector2.down, ankle - knee);
+            float proneToe = -side * 180f + shinAngle + side * 12f;
+            Quaternion rotation = Quaternion.Euler(0, 0, Mathf.Lerp(toe, proneToe, down));
+            Vector2 size = new Vector2(.108f, .177f) * (1 + lift * .14f);
+            Vector2 toeAxis = rotation * Vector2.up;
+            Place(boot, ankle + toeAxis * (.31f * size.y), size, rotation, tint);
+            Span(shin, knee, ankle + toeAxis * .012f, .109f, tint);
         }
 
         private static void Span(SpriteRenderer part, Vector2 from, Vector2 to, float width, Color tint)

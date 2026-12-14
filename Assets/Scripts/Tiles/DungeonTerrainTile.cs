@@ -33,6 +33,8 @@ namespace OsrDungeon
         [SerializeField, Min(0)] private int patternWidth;
         [SerializeField] private Sprite[] variants;
         [SerializeField] private Sprite[] ends;
+        [SerializeField] private Sprite[] arcades;
+        [SerializeField] private Sprite[] courses;
         [SerializeField] private Sprite[] straights;
         [SerializeField] private Sprite[] corners;
         [SerializeField] private Sprite[] junctions;
@@ -52,6 +54,8 @@ namespace OsrDungeon
                 return;
             }
 
+            var seed = tilemap.GetComponent<DungeonTileSeed>();
+            uint hash = HashPosition(position, seed != null ? seed.Value : 0);
             if (connectWalls)
             {
                 int mask = GetWallMask(position, tilemap);
@@ -66,17 +70,35 @@ namespace OsrDungeon
                     _ => variants
                 };
 
+                if (shape == WallShape.Straight && arcades != null && arcades.Length > 0 && courses != null && courses.Length > 0)
+                {
+                    // Show two carved sides on free-standing partitions. Along the outer rim,
+                    // the north wall has a deep arcade and the other edges show the coping.
+                    bool horizontal = turns == 1;
+                    Vector3Int across = horizontal ? Vector3Int.up : Vector3Int.right;
+                    Tilemap floor = seed != null ? seed.Floor : null;
+                    if (floor != null && floor.HasTile(position + across) != floor.HasTile(position - across))
+                        sprites = horizontal && floor.HasTile(position - across) ? arcades : courses;
+                    turns = horizontal ? 0 : -1;
+                }
                 if (turns != 0)
                     tileData.transform *= Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, -90f * turns));
             }
 
             if (sprites != null && sprites.Length > 0)
             {
-                var seed = tilemap.GetComponent<DungeonTileSeed>();
-                uint hash = HashPosition(position, seed != null ? seed.Value : 0);
                 Sprite variant = sprites[(int)(hash % (uint)sprites.Length)];
                 if (variant != null)
+                {
                     tileData.sprite = variant;
+                    if (sprites == arcades || sprites == courses)
+                    {
+                        // These sprites have a rectangular physics outline matching the unscaled
+                        // artwork. A grid collider would expand past the wall with the scale.
+                        tileData.colliderType = ColliderType.Sprite;
+                        tileData.transform *= Matrix4x4.Scale(new Vector3(1f, variant.rect.width / variant.rect.height, 1f));
+                    }
+                }
             }
         }
 

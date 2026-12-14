@@ -61,7 +61,7 @@ namespace OsrDungeon
             }
 
             floors.GetComponent<DungeonTileSeed>().Set(layout.Seed);
-            walls.GetComponent<DungeonTileSeed>().Set(layout.Seed);
+            walls.GetComponent<DungeonTileSeed>().Set(layout.Seed, floors);
             floors.SetTilesBlock(bounds, floorTiles);
             walls.SetTilesBlock(bounds, wallTiles);
             Vector3 center = root.transform.position + (Vector3)(((Vector2)minimum + maximum) * (cellSize * 0.5f));

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 700eb770cf9c54120ac760064d572a65, type: 3}
   m_Name: Masonry
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DungeonTerrainTile
-  m_Sprite: {fileID: 162729069, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  m_Sprite: {fileID: 1961094783, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Transform:
     e00: 1
@@ -35,33 +35,40 @@ MonoBehaviour:
   m_Flags: 3
   m_ColliderType: 2
   connectWalls: 1
+  arcades:
+  - {fileID: 180125891, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 2117420444, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -1423979924, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 1057231560, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -60926912, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -876913239, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 1307967137, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -810469217, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  courses:
+  - {fileID: -1045950952, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 497669568, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 1873137701, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -1666830558, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
   variants:
-  - {fileID: 162729069, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: -1908100447, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: -1061279086, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 705314936, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 846704891, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
   ends:
-  - {fileID: -1920029333, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 938558765, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: -405031595, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 657895199, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 1961094783, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 1961094783, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 846704891, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
   straights:
-  - {fileID: -2047497818, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 599376709, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 770176289, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 134435899, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 326964659, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -1440882125, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -1186356181, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -676591661, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -1556342769, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -277294627, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -1110815182, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: -666526647, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
   corners:
-  - {fileID: -1228467377, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 1771654211, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 1043353702, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 937291795, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 1961094783, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 1961094783, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  - {fileID: 846704891, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
   junctions:
-  - {fileID: -95780924, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: -506406630, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 1428955900, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 602156547, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 846704891, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
   crossings:
-  - {fileID: 1300057115, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 2027919064, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 1172885499, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
-  - {fileID: 54464908, guid: 0bba2d7fd02a04f2692391f7979bcd85, type: 3}
+  - {fileID: 846704891, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}

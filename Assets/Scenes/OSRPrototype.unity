@@ -940,9 +940,9 @@ MonoBehaviour:
   m_ComponentVersion: 2
   m_LightType: 3
   m_BlendStyleIndex: 0
-  m_FalloffIntensity: 0.5
+  m_FalloffIntensity: 0.51
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 2.85
+  m_Intensity: 3.38
   m_LightVolumeIntensity: 1
   m_LightVolumeEnabled: 0
   m_ApplyToSortingLayers: 00000000
@@ -951,7 +951,7 @@ MonoBehaviour:
   m_LightOrder: 0
   m_AlphaBlendOnOverlap: 0
   m_OverlapOperation: 0
-  m_NormalMapDistance: 2.1
+  m_NormalMapDistance: 2.3
   m_NormalMapQuality: 1
   m_UseNormalMap: 0
   m_ShadowsEnabled: 1
@@ -965,7 +965,7 @@ MonoBehaviour:
     m_Extent: {x: 0.9985302, y: 0.99853027, z: 0}
   m_PointLightInnerAngle: 360
   m_PointLightOuterAngle: 360
-  m_PointLightInnerRadius: 0.46
+  m_PointLightInnerRadius: 0.37
   m_PointLightOuterRadius: 4
   m_ShapeLightParametricSides: 5
   m_ShapeLightParametricAngleOffset: 0
@@ -10648,8 +10648,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b122f098c6b044b796423ee05119a87, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DungeonDressing
+  seed: 516676
   delver: {fileID: 1592360755}
   walls: {fileID: 7439626566512036488}
+  wallShade: {fileID: -3776550, guid: 9d4496a67aece418e88d946f7e43bab5, type: 3}
+  cornerShade: {fileID: 384825373, guid: 9d4496a67aece418e88d946f7e43bab5, type: 3}
+  ring: {fileID: 1010716964, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  web: {fileID: 1026126860, guid: f0e70bee49aa9492b8f5a3137094f155, type: 3}
+  contactShade: {fileID: 641635172, guid: 54ba87d6a772e47c7aeb65dabea599f2, type: 3}
   compass: {fileID: -1192226128, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
   chain: {fileID: -349078453, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
   rubble: {fileID: -1290487488, guid: ffbf9c8990bc14c9fb7097b2b8aeaeab, type: 3}
