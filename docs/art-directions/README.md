@@ -1,6 +1,8 @@
 # OSR Dungeon visual directions
 
-**Current review** — [Test the orthographic rotation and wall edges](plan-view/index.html). These four interactive OSR studies supersede the earlier mockups for camera and character decisions. See [Unity notes](plan-view/README.md).
+**Current review** — [Lantern lighting and material studies](lantern/README.md) for the ink and pixel directions.
+
+**Rotation study** — [Test the orthographic rotation and wall edges](plan-view/index.html). These four interactive OSR studies supersede the earlier mockups for camera and character decisions. See [Unity notes](plan-view/README.md).
 
 **Earlier screenshot studies** — [Compare the four overhead concepts](overhead/index.html) with the [original Unity capture](overhead/00-unity.png) from Gym, Chapel and Crypt. Keep the existing vertical orthographic camera. The earlier boards below are references for materials and poses only.
 
