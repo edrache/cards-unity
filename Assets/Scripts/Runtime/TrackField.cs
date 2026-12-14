@@ -81,7 +81,10 @@ namespace OsrDungeon
                 SpriteRenderer print = i < pool.Count ? pool[i] : Grow();
                 print.transform.SetPositionAndRotation(new Vector3(record.X, record.Y, 0f),
                     Quaternion.Euler(0f, 0f, record.AngleDegrees));
-                print.sprite = record.Shape == TrackShape.Smear ? smearSprite : printSprite;
+                bool smear = record.Shape == TrackShape.Smear;
+                print.sprite = smear ? smearSprite : printSprite;
+                // Keep the footprint in world units independent of the atlas resolution.
+                print.size = smear ? new Vector2(.25f, .125f) : new Vector2(.125f, .21875f);
                 print.flipX = record.Side == FootSide.Right;
                 Color color = colors.TryGetValue(record.Substance, out Color tint) ? tint : Color.white;
                 color.a *= TrackLog.Opacity(record, now);
@@ -101,6 +104,7 @@ namespace OsrDungeon
             print.transform.SetParent(transform, false);
             print.sharedMaterial = material;
             print.sortingOrder = sortingOrder;
+            print.drawMode = SpriteDrawMode.Sliced;
             print.transform.localScale = Vector3.one * printScale;
             pool.Add(print);
             return print;

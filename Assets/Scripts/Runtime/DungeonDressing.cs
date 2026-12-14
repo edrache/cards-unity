@@ -5,12 +5,14 @@ using UnityEngine.Tilemaps;
 namespace OsrDungeon
 {
     /// <summary>Paints small, non-interactive details on the existing floor without touching layout or physics.</summary>
+    [DefaultExecutionOrder(110)]
     [RequireComponent(typeof(Tilemap), typeof(TilemapRenderer))]
     public sealed class DungeonDressing : MonoBehaviour
     {
         [SerializeField] private Transform delver;
         [SerializeField] private Tilemap walls;
         [SerializeField] private int seed;
+        [SerializeField] private Material detailMaterial;
         [SerializeField] private Sprite wallShade;
         [SerializeField] private Sprite cornerShade;
         [SerializeField] private Sprite ring;
@@ -22,18 +24,21 @@ namespace OsrDungeon
         [SerializeField] private Sprite[] remains;
 
         private readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
+        private readonly List<(Transform shadow, Vector3 origin, float height)> shadows = new List<(Transform, Vector3, float)>();
+        private WallVisibility visibility;
         private int count;
         private static readonly Vector3Int[] Faces = { Vector3Int.up, Vector3Int.right, Vector3Int.down, Vector3Int.left };
         private static readonly Color Umber = new Color(.095f, .032f, .125f, .92f);
         private Tilemap floor;
-        private Material material;
         private Vector3Int previous;
         private readonly List<(Vector3 position, float width)> placed = new List<(Vector3, float)>();
 
         private void Start()
         {
             floor = GetComponent<Tilemap>();
-            material = GetComponent<TilemapRenderer>().sharedMaterial;
+            visibility = walls.GetComponent<WallVisibility>();
+            if (detailMaterial == null)
+                detailMaterial = GetComponent<TilemapRenderer>().sharedMaterial;
             var generator = GetComponentInParent<GeneratedDungeon>();
             if (generator != null)
                 seed = generator.Seed;
@@ -50,6 +55,16 @@ namespace OsrDungeon
             Vector3Int cell = floor.WorldToCell(delver.position);
             if ((cell - previous).sqrMagnitude >= 16)
                 Refresh(cell);
+
+            var lamp = visibility != null ? visibility.Source : null;
+            bool lit = lamp != null && lamp.isActiveAndEnabled && lamp.intensity > 0f;
+            Vector3 flame = lit ? lamp.transform.position : Vector3.zero;
+            foreach (var (shadow, origin, height) in shadows)
+            {
+                Vector3 away = origin - flame;
+                away.z = 0f;
+                shadow.position = lit ? origin + Vector3.ClampMagnitude(away, 1f) * height : origin;
+            }
         }
 
         private void Refresh(Vector3Int center)
@@ -57,6 +72,7 @@ namespace OsrDungeon
             previous = center;
             count = 0;
             placed.Clear();
+            shadows.Clear();
             // The pool covers the lantern's throw and illumination radii, plus the refresh margin.
             for (int y = center.y - 20; y <= center.y + 20; y++)
             for (int x = center.x - 20; x <= center.x + 20; x++)
@@ -91,7 +107,7 @@ namespace OsrDungeon
         {
             // A strip on every exposed edge and one radial quarter at each convex corner.
             // Only the clockwise end owns the quarter so adjacent faces never double it.
-            const float depth = .34f;
+            const float depth = .42f;
             float width = floor.layoutGrid.cellSize.x;
             Vector3Int normal = Faces[side];
             Vector3Int tangent = Faces[(side + 1) % Faces.Length];
@@ -153,8 +169,11 @@ namespace OsrDungeon
             return true;
         }
 
-        private void Stamp(Sprite sprite, Vector3 position, float width, float angle, float opacity, int order = -2)
+        private void Stamp(Sprite sprite, Vector3 position, float width, float angle, float opacity, int order = -1)
         {
+            if (sprite == null)
+                return;
+
             foreach (var other in placed)
             {
                 float spacing = .61f * (width + other.width);
@@ -163,23 +182,25 @@ namespace OsrDungeon
             }
 
             placed.Add((position, width));
+            var size = new Vector2(width, width * sprite.rect.height / sprite.rect.width);
             if (sprite != compass)
-                Draw(contactShade, position + Vector3.down * .035f, Vector2.one * (width * 1.26f), angle, Umber);
-            if (sprite == chain)
-                Draw(chain, position + Vector3.down * .036f, Vector2.one * width, angle, Umber);
-            Draw(sprite, position, new Vector2(width, width * sprite.rect.height / sprite.rect.width),
-                angle, new Color(1f, 1f, 1f, opacity), order);
+            {
+                Draw(contactShade, position, Vector2.one * (width * 1.36f), angle, Umber);
+                Transform shadow = Draw(sprite, position, size, angle, new Color(.065f, .018f, .105f, .58f));
+                shadows.Add((shadow, position, Mathf.Min(width * .112f, .056f)));
+            }
+            Draw(sprite, position, size, angle, new Color(1f, 1f, 1f, opacity), order);
         }
 
-        private void Draw(Sprite sprite, Vector3 position, Vector2 size, float angle, Color tint, int order = -2)
+        private Transform Draw(Sprite sprite, Vector3 position, Vector2 size, float angle, Color tint, int order = -2)
         {
             if (sprite == null)
-                return;
+                return null;
             if (count == pool.Count)
             {
                 var added = new GameObject("Masonry detail").AddComponent<SpriteRenderer>();
                 added.transform.SetParent(transform, false);
-                added.sharedMaterial = material;
+                added.sharedMaterial = detailMaterial;
                 pool.Add(added);
             }
 
@@ -190,6 +211,7 @@ namespace OsrDungeon
             detail.transform.SetPositionAndRotation(position, Quaternion.Euler(0, 0, angle));
             detail.transform.localScale = new Vector3(size.x / sprite.bounds.size.x, size.y / sprite.bounds.size.y, 1f);
             detail.color = tint;
+            return detail.transform;
         }
     }
 }

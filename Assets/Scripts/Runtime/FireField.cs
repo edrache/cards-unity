@@ -306,6 +306,8 @@ namespace OsrDungeon
 
             SpriteRenderer scorch = NewRenderer("Scorch", litMaterial, sortingOrder - 1);
             scorch.sprite = profile.Scorch;
+            scorch.drawMode = SpriteDrawMode.Sliced;
+            scorch.size = Vector2.one * CellSize;
             var random = new System.Random(cell.GetHashCode() * 31);
             Vector2 centre = CentreOf(cell);
             scorch.transform.SetPositionAndRotation(new Vector3(centre.x, centre.y, 0f),
@@ -413,12 +415,14 @@ namespace OsrDungeon
             light.transform.SetParent(parent, false);
             light.lightType = Light2D.LightType.Point;
             light.falloffIntensity = 0.6f;
+            light.shadowsEnabled = true;
+            light.shadowIntensity = 1f;
             return light;
         }
 
         /// <summary>
-        /// Sets a fire light for a flame of the given strength (0..1): at full strength it is the profile's light,
-        /// brighter than the lantern; a dying fire dims, shrinks and flickers harder.
+        /// Sets a fire light for a flame of the given strength (0..1): at full strength it is the profile's light;
+        /// a dying fire dims, shrinks and flickers harder.
         /// </summary>
         public static void ApplyFireLight(Light2D light, FireProfile profile, float strength, double now, float seed)
         {

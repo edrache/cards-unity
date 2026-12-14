@@ -87,8 +87,8 @@ namespace OsrDungeon
                 lampArt = lantern.GetComponentInChildren<SpriteRenderer>().transform;
                 lampOffset = lampArt.localPosition;
                 var glow = DelverLimbs.Make(lampArt, poleInHand.sharedMaterial, "Flame glow", profile.Limbs.shadow, -1);
-                glow.size = Vector2.one * .81f;
-                glow.color = new Color(1f, .57f, .26f, .68f);
+                glow.size = Vector2.one * .91f;
+                glow.color = new Color(1f, .45f, .22f, .65f);
                 poleShade = DelverLimbs.Make(carriedPole.transform, poleInHand.sharedMaterial, "Shaft shade", poleInHand.sprite, 1);
                 poleShade.color = new Color(.13f, .032f, .084f, .68f);
             }

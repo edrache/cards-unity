@@ -359,7 +359,7 @@ namespace OsrDungeon.EditorTools
         {
             Transform plateObject = context.Child(name, position, parent);
             var profile = LoadProfile<TriggerPlateProfile>("TriggerPlate_Default");
-            SpriteRenderer sprite = context.AddSprite("Plate", profile.ReleasedSprite, plateObject, Vector2.zero, 0f, 1f);
+            SpriteRenderer sprite = context.AddSprite("Plate", profile.ReleasedSprite, plateObject, Vector2.zero, 0f, 1f, Vector2.one * Tile);
             // Above floor tiles (-3), with substance patches.
             sprite.sortingOrder = -2;
             var trigger = plateObject.gameObject.AddComponent<BoxCollider2D>();
@@ -387,7 +387,7 @@ namespace OsrDungeon.EditorTools
 
             Transform leverObject = context.Child($"Reset Lever {name}", leverAt, parent);
             var profile = LoadProfile<LeverProfile>("Lever_Default");
-            SpriteRenderer sprite = context.AddSprite("Lever", profile.OffSprite, leverObject, Vector2.zero, 0f, 1f);
+            SpriteRenderer sprite = context.AddSprite("Lever", profile.OffSprite, leverObject, Vector2.zero, 0f, 1f, Vector2.one * Tile);
             sprite.sortingOrder = 1;
             var block = leverObject.gameObject.AddComponent<BoxCollider2D>();
             block.size = new Vector2(0.3f, 0.3f);
@@ -452,7 +452,7 @@ namespace OsrDungeon.EditorTools
 
             var rubble = context.Child("Rubble Slope", Tiles(pitLeft + 4, -9.6f), pit);
             for (int n = 0; n < 4; n++)
-                context.AddSprite("Rubble", context.Rubble, rubble, new Vector2(-0.6f + n * 0.4f, (n % 2) * 0.12f), 25f + n * 31f, 0.55f);
+                context.AddSprite("Rubble", context.Rubble, rubble, new Vector2(-0.6f + n * 0.4f, (n % 2) * 0.12f), 25f + n * 31f, 0.55f, Vector2.one * Tile);
 
             var exit = context.Child($"{name} Exit", Tiles(passageLeft + passageWidth * 0.5f, 10.5f), pit);
             var climb = rubble.gameObject.AddComponent<RubbleClimb>();
@@ -486,6 +486,8 @@ namespace OsrDungeon.EditorTools
             Set(trapdoor, "poleSocket", socket);
             Set(trapdoor, "pitLanding", landing);
             renderer.sprite = profile.ClosedSprite;
+            renderer.drawMode = SpriteDrawMode.Sliced;
+            renderer.size = Vector2.one * (3f * Tile);
             return trapdoor;
         }
 
@@ -677,7 +679,7 @@ namespace OsrDungeon.EditorTools
         {
             Vector2 area = size ?? new Vector2(0.9f, 0.68f);
             var patchObject = context.Child(name, position, parent);
-            SpriteRenderer sprite = context.AddSprite("Patch", context.Patch, patchObject, Vector2.zero, angle, 2.4f);
+            SpriteRenderer sprite = context.AddSprite("Patch", context.Patch, patchObject, Vector2.zero, angle, 2.4f, new Vector2(Tile, .75f * Tile));
             // The blob art covers the default trigger at scale 2.4; a bigger pool stretches it to match.
             sprite.transform.localScale = new Vector3(2.4f * area.x / 0.9f, 2.4f * area.y / 0.68f, 1f);
             sprite.color = substance.Color;
@@ -910,11 +912,11 @@ namespace OsrDungeon.EditorTools
                 WireIntact = LoadSprite(ArtPath + "Tripwire/WireIntact.png");
                 WireCut = LoadSprite(ArtPath + "Tripwire/WireCut.png");
                 Bolt = LoadSprite(ArtPath + "Tripwire/Bolt.png");
-                BootPrint = LoadSprite(ArtPath + "Tracks/BootPrint.png");
-                Smear = LoadSprite(ArtPath + "Tracks/Smear.png");
-                Patch = LoadSprite(ArtPath + "Tracks/Patch.png");
-                Rubble = AssetDatabase.LoadAllAssetsAtPath(ArtPath + "Tiles/OSRDungeonTileset.png")
-                    .OfType<Sprite>().FirstOrDefault(sprite => sprite.name == "MasonryEnd_1");
+                var decals = AssetDatabase.LoadAllAssetsAtPath(ArtPath + "Painted/Embers.png").OfType<Sprite>();
+                BootPrint = decals.Single(sprite => sprite.name == "BootPrint");
+                Patch = Smear = decals.Single(sprite => sprite.name == "Patch");
+                Rubble = AssetDatabase.LoadAllAssetsAtPath(ArtPath + "Painted/Relics.png")
+                    .OfType<Sprite>().Single(sprite => sprite.name == "Relics3");
             }
 
             public Transform Root => root;
@@ -942,7 +944,7 @@ namespace OsrDungeon.EditorTools
                 instance.transform.position = position;
             }
 
-            public SpriteRenderer AddSprite(string name, Sprite sprite, Transform parent, Vector2 offset, float angle, float scale)
+            public SpriteRenderer AddSprite(string name, Sprite sprite, Transform parent, Vector2 offset, float angle, float scale, Vector2? size = null)
             {
                 var piece = new GameObject(name).transform;
                 piece.SetParent(parent, false);
@@ -952,6 +954,11 @@ namespace OsrDungeon.EditorTools
                 var renderer = piece.gameObject.AddComponent<SpriteRenderer>();
                 renderer.sprite = sprite;
                 renderer.sharedMaterial = LitMaterial;
+                if (size.HasValue)
+                {
+                    renderer.drawMode = SpriteDrawMode.Sliced;
+                    renderer.size = size.Value;
+                }
                 return renderer;
             }
 

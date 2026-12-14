@@ -71,7 +71,7 @@ namespace OsrDungeon
                 contact = DelverLimbs.Make(rig, material, "Contact shade", profile.Limbs.shadow, 0);
                 contact.color = new Color(.07f, .022f, .095f, .89f);
                 cast = DelverLimbs.Make(rig, material, "Hood shade", head.GetComponent<SpriteRenderer>().sprite, 1);
-                cast.color = new Color(.065f, .018f, .095f, .36f);
+                cast.color = new Color(.065f, .018f, .095f, .52f);
                 left = new DelverLimbs(rig, leftHand, -1, material, profile.Limbs);
                 right = new DelverLimbs(rig, rightHand, 1, material, profile.Limbs);
             }
@@ -190,13 +190,13 @@ namespace OsrDungeon
                     leftHand.localPosition += (Vector3)(Vector2.ClampMagnitude(grip, .20f) - grip);
                 }
                 rightHand.localPosition += new Vector3(.052f, .134f) * (fall.Brace + stumble) + Vector3.right * (.041f * down);
-                contact.size = new Vector2(1.05f + .15f * fall.Impact, .85f + down * .54f);
+                contact.size = new Vector2(1.17f + .15f * fall.Impact, .98f + down * .54f);
                 Vector2 away = hands == null ? Vector2.down :
                     -(Vector2)rig.InverseTransformPoint(hands.LanternPosition).normalized;
-                contact.transform.localPosition = (Vector3)(away * .085f) + Vector3.down * (.044f + .07f * down);
-                cast.transform.localPosition = head.localPosition + (Vector3)(away * Mathf.Lerp(.2f, .057f, down));
+                contact.transform.localPosition = (Vector3)(away * .127f) + Vector3.down * (.044f + .07f * down);
+                cast.transform.localPosition = head.localPosition + (Vector3)(away * Mathf.Lerp(.22f, .057f, down));
                 cast.transform.localRotation = head.localRotation;
-                cast.size = Vector2.one * (.42f - .085f * down);
+                cast.size = Vector2.one * (.48f - .145f * down);
                 if (speed > .01f)
                     travel = localVelocity.normalized;
                 if (hands != null && hands.HoldsPole)

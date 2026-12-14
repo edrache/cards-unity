@@ -12,6 +12,7 @@ namespace OsrDungeon
     /// its exposed faces without crossing anything that casts a shadow (walls, closed doors); otherwise its tile
     /// colour fades to black.
     /// </summary>
+    [DefaultExecutionOrder(110)] // Read the flame position after the hand animation.
     [RequireComponent(typeof(Tilemap))]
     public sealed class WallVisibility : MonoBehaviour
     {
@@ -39,6 +40,9 @@ namespace OsrDungeon
         private readonly List<RaycastHit2D> hits = new List<RaycastHit2D>();
         private readonly Dictionary<Collider2D, ShadowCaster2D> casters = new Dictionary<Collider2D, ShadowCaster2D>();
 
+        private static readonly int Lantern = Shader.PropertyToID("_Lantern");
+        private MaterialPropertyBlock lighting;
+        private TilemapRenderer wallRenderer;
         private Tilemap walls;
         private ContactFilter2D filter;
         private double nextRefreshAt;
@@ -46,17 +50,41 @@ namespace OsrDungeon
         private void Awake()
         {
             walls = GetComponent<Tilemap>();
-            filter = new ContactFilter2D();
-            filter.NoFilter();
+            wallRenderer = GetComponent<TilemapRenderer>();
+            lighting = new MaterialPropertyBlock();
+            filter = ContactFilter2D.noFilter;
             filter.useTriggers = false;
         }
 
+        internal Light2D Source => lightSource;
+
         private void OnDisable()
         {
+            SetLantern(Vector4.zero);
             foreach (Vector3Int cell in brightness.Keys)
                 walls.SetColor(cell, Color.white);
             brightness.Clear();
             visible.Clear();
+        }
+
+        private void LateUpdate()
+        {
+            Vector4 flame = Vector4.zero;
+            if (lightSource != null && lightSource.isActiveAndEnabled)
+            {
+                Vector3 p = lightSource.transform.position;
+                flame = new Vector4(p.x, p.y, lightSource.pointLightOuterRadius, lightSource.intensity);
+            }
+            SetLantern(flame);
+        }
+
+        private void SetLantern(Vector4 flame)
+        {
+            if (wallRenderer == null)
+                return;
+            wallRenderer.GetPropertyBlock(lighting);
+            lighting.SetVector(Lantern, flame);
+            wallRenderer.SetPropertyBlock(lighting);
         }
 
         private void Update()

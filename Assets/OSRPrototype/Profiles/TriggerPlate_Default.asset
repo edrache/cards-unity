@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 276ca6d2a1c04406aa0db4631102fa7a, type: 3}
   m_Name: TriggerPlate_Default
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.TriggerPlateProfile
-  releasedSprite: {fileID: 21300000, guid: 6a0b8820a52d54397b07c3f8a8266cd9, type: 3}
-  pressedSprite: {fileID: 21300000, guid: 60e1462b930e44739ba233cc75d66d1c, type: 3}
+  releasedSprite: {fileID: -2033076148, guid: cea742b697a63406c9bee47db6d1f6b6, type: 3}
+  pressedSprite: {fileID: 829496884, guid: cea742b697a63406c9bee47db6d1f6b6, type: 3}
   pressSounds:
   - {fileID: 8300000, guid: d344d34e61493412ca9610f90ded0ed9, type: 3}
   - {fileID: 8300000, guid: 6d66e902a33c74bf7a51fa873fe70d18, type: 3}

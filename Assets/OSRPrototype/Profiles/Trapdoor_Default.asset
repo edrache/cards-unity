@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Trapdoor_Default
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.TrapdoorProfile
   draftRadius: 2
-  closedSprite: {fileID: 21300000, guid: 1450ff67b99ba4e9cb919a47d3a76a56, type: 3}
-  openSprite: {fileID: 21300000, guid: 0b995b7abd6084d22afd5f8971319873, type: 3}
+  closedSprite: {fileID: 928595245, guid: cea742b697a63406c9bee47db6d1f6b6, type: 3}
+  openSprite: {fileID: -1282567264, guid: cea742b697a63406c9bee47db6d1f6b6, type: 3}
   openSounds:
   - {fileID: 8300000, guid: b7af76481f8e74a19a08aab960da0a91, type: 3}
   - {fileID: 8300000, guid: d1acf4d5b50bd46eda6c784dfa936c82, type: 3}

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbe00eb700a5a4dd38cbcd52159dc097, type: 3}
   m_Name: Lever_Default
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.LeverProfile
-  offSprite: {fileID: 21300000, guid: 72cff86b5340b4063bf22a3d95dd98f7, type: 3}
-  onSprite: {fileID: 21300000, guid: 7f20ad27fdffa4b37810b14f1809c557, type: 3}
+  offSprite: {fileID: -1061469598, guid: cea742b697a63406c9bee47db6d1f6b6, type: 3}
+  onSprite: {fileID: 705210200, guid: cea742b697a63406c9bee47db6d1f6b6, type: 3}
   reach: 0.9
   pullDuration: 0.35
   pullSounds:

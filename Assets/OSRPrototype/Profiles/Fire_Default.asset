@@ -21,27 +21,27 @@ MonoBehaviour:
   standingDrain: 0.125
   movingDrain: 0.125
   flameFrames:
-  - {fileID: 21300000, guid: 674a5879d3e204c13a6a5a218744effd, type: 3}
-  - {fileID: 21300000, guid: e4430bc01aeea42ee8ef685af2ea5155, type: 3}
-  - {fileID: 21300000, guid: b16a5cf313a394e08b308f9760832cc6, type: 3}
-  - {fileID: 21300000, guid: 0a92229fd454e40c187c267eef4b8d92, type: 3}
-  - {fileID: 21300000, guid: fa770ffd1c504cf6b77d0b8fd5d07a6e, type: 3}
-  - {fileID: 21300000, guid: c169cbd2968c41aebd9211b0ae1ee4a8, type: 3}
-  - {fileID: 21300000, guid: 2ab05225b2294b9db8a991a05ba907d1, type: 3}
-  - {fileID: 21300000, guid: 19fd09df785b47b1839664cf8aebf7ac, type: 3}
-  - {fileID: 21300000, guid: e6fca1b06d034826ac7c03dad0311525, type: 3}
-  - {fileID: 21300000, guid: 33496c96a4a346b6a3c7f64aeb1ddb89, type: 3}
-  - {fileID: 21300000, guid: 779ff206b44748babe0b4604d3abcb77, type: 3}
-  - {fileID: 21300000, guid: f75af2d494874854b86f183bdebc762f, type: 3}
+  - {fileID: -1400275357, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 1170188601, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: -1074630222, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 1754712907, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: -193682763, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: -407745230, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 134876462, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 1169257485, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 1202567322, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 1676981174, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 863182163, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  - {fileID: 907743447, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
   flameFps: 8
   flameScale: 1
   dyingSeconds: 2.5
   dyingFlameScale: 0.2
-  burningGround: {fileID: 21300000, guid: c424cd81ea084982a82240a61f9de763, type: 3}
-  scorch: {fileID: 21300000, guid: 662486f0dc2ae41468ac239ecf4a2f94, type: 3}
+  burningGround: {fileID: -1719691456, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
+  scorch: {fileID: -264884458, guid: 8d2111e63051a4d52949df464be0d80c, type: 3}
   flameMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
-  lightColor: {r: 1, g: 0.6, b: 0.25, a: 1}
-  lightIntensity: 1.6
+  lightColor: {r: 1, g: 0.65, b: 0.19, a: 1}
+  lightIntensity: 0.96
   lightRadius: 5
   lightInnerRadius: 0.8
   igniteSounds:
