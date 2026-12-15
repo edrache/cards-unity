@@ -65,11 +65,9 @@ namespace OsrDungeon
             var clearance = delver.GetComponent<Delver3D>().Clearance;
             foreach (Vector4 wall in sight.Walls)
                 clearance.AddWall(new Vector3(wall.x, wall.y), new Vector3(wall.z, wall.w));
-            Collider2D barsCollider = grate.GetComponent<Collider2D>();
-            sight.AddGate(barsCollider);
-            clearance.AddGate(barsCollider);
+            sight.AddGate(grate.GetComponent<Collider2D>());
             BuildTiles();
-            DressCrypt();
+            DressCrypt(clearance);
             // The life-size traveller needs clearance for the brim and candle.
             const float portalScale = 1.65f;
             foreach (var door in FindObjectsByType<Door>(FindObjectsSortMode.None))
@@ -79,21 +77,26 @@ namespace OsrDungeon
                 foreach (var sprite in door.GetComponentsInChildren<SpriteRenderer>(true))
                     sprite.forceRenderingOff = true;
                 sight.AddGate(door.Target);
-                clearance.AddGate(door.Target);
                 clearance.AddFrame(door, portalScale);
                 float width = door.Doorway.size.x / 1.5f;
                 Place("Frame", door.transform).localScale = new Vector3(width, portalScale, 1);
-                Place("Door", door.Target.transform).localScale = new Vector3(width, portalScale, 1);
+                Transform leaf = Place("Door", door.Target.transform);
+                leaf.localScale = new Vector3(width, portalScale, 1);
+                clearance.AddGate(leaf.GetComponent<Renderer>());
             }
 
-            Place("Seal", seal);
-            Place("Track", transform).position = grate.position;
+            clearance.AddProp(Place("Seal", seal));
+            Transform track = Place("Track", transform);
+            track.position = grate.position;
+            clearance.AddProp(track);
             Transform bars = Place("Grate", grate);
             bars.localScale = new Vector3(1, portalScale, 1);
             bars.localRotation = Quaternion.Euler(0, 0, 90) * Upright;
+            clearance.AddGate(bars.GetComponent<Renderer>());
             plateModel = Place("Plate", plate.transform).GetComponent<Renderer>();
+            clearance.AddProp(plateModel.transform);
             foreach (var rock in rubble)
-                Place("Rubble", rock);
+                clearance.AddProp(Place("Rubble", rock));
         }
 
         private Transform Place(string part, Transform parent)
@@ -140,7 +143,7 @@ namespace OsrDungeon
             StaticBatchingUtility.Combine(pavement);
         }
 
-        private void DressCrypt()
+        private void DressCrypt(PoleClearance clearance)
         {
             var props = new GameObject("Ossuary").transform;
             props.SetParent(transform, false);
@@ -148,6 +151,7 @@ namespace OsrDungeon
             {
                 Transform model = Place(part, props);
                 model.SetPositionAndRotation(new Vector3(x, y, 0), Quaternion.AngleAxis(yaw, Vector3.forward) * Upright);
+                clearance.AddProp(model);
             }
             void Candles(float x, float y)
             {

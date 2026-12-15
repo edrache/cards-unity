@@ -6,11 +6,32 @@ namespace OsrDungeon
     /// <summary>Solid space around the shaft, independent of the camera cutaway.</summary>
     internal sealed class PoleClearance
     {
+        private readonly List<Bounds> props = new();
+        private readonly List<Vector3> vertices = new();
+        private int firstProp;
         private readonly List<Bounds> solids = new();
-        private readonly List<Collider2D> gates = new();
+        private readonly List<Renderer> gates = new();
         private readonly List<Bounds> nearby = new();
         private readonly List<Door> doors = new();
         private const float Radius = .036f; // 27 mm metal bands plus a little play.
+
+        // Registration happens after placing each static prop. Measure the rotated
+        // mesh once so turning a round barrel does not inflate its footprint.
+        public void AddProp(Transform model)
+        {
+            Mesh mesh = model.GetComponent<MeshFilter>().sharedMesh;
+            Bounds box = model.GetComponent<Renderer>().bounds;
+            if (mesh.isReadable && mesh.vertexCount > 0)
+            {
+                mesh.GetVertices(vertices);
+                Matrix4x4 world = model.localToWorldMatrix;
+                box = new Bounds(world.MultiplyPoint3x4(vertices[0]), Vector3.zero);
+                foreach (Vector3 vertex in vertices)
+                    box.Encapsulate(world.MultiplyPoint3x4(vertex));
+            }
+            box.Expand(2 * Radius);
+            props.Add(box);
+        }
 
         public void AddWall(Vector3 min, Vector3 max)
         {
@@ -20,7 +41,7 @@ namespace OsrDungeon
             solids.Add(wall);
         }
 
-        public void AddGate(Collider2D gate) => gates.Add(gate);
+        public void AddGate(Renderer gate) => gates.Add(gate);
 
         public void AddFrame(Door door, float heightScale)
         {
@@ -47,15 +68,47 @@ namespace OsrDungeon
             foreach (Bounds box in solids)
                 if (box.SqrDistance(origin) <= range * range)
                     nearby.Add(box);
-            foreach (Collider2D gate in gates)
+            foreach (Renderer gate in gates)
             {
-                if (!gate || !gate.isActiveAndEnabled) continue;
+                // Movement colliders cover the full threshold. The shaft only
+                // needs to clear the actual bars or leaf and their fittings.
+                if (!gate || !gate.enabled || !gate.gameObject.activeInHierarchy) continue;
                 Bounds box = gate.bounds;
                 if (box.SqrDistance(origin) > range * range) continue;
-                box.center += Vector3.back * 2;
-                box.size = new Vector3(box.size.x, box.size.y, 4.2f) + Vector3.one * (2 * Radius);
+                box.Expand(2 * Radius);
                 nearby.Add(box);
             }
+
+            firstProp = nearby.Count;
+            foreach (Bounds box in props)
+                if (box.SqrDistance(origin) <= range * range)
+                    nearby.Add(box);
+        }
+
+        // A low object can catch the sloping shaft even if its tip is past
+        // the object. Preserve the requested XY and lift just enough to clear
+        // the far edge. Height on this board points along negative Z.
+        public Vector3 Surface(Vector3 pivot, Vector3 tip)
+        {
+            Vector3 offset = tip - pivot;
+            offset.z = 0;
+            float distance = offset.magnitude;
+            Ray back = new(tip, -offset);
+            for (int i = firstProp; i < nearby.Count; i++)
+            {
+                Bounds box = nearby[i];
+                float top = box.min.z - .003f;
+                if (tip.z <= top || pivot.z >= top) continue;
+                // Intersect the footprint in the horizontal plane of the tip.
+                Vector3 center = box.center;
+                center.z = back.origin.z;
+                box.center = center;
+                if (box.Contains(back.origin))
+                    tip.z = top;
+                else if (box.IntersectRay(back, out float gap) && gap < distance)
+                    tip.z = Mathf.Min(tip.z, pivot.z + (top - pivot.z) * distance / (distance - gap));
+            }
+            return tip;
         }
 
         // Guide the hands towards the centre of the passage before either end catches.

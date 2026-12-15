@@ -189,7 +189,7 @@ namespace OsrDungeon
             public PolePose(Vector3 pivot, Vector3 axis, float front)
             {
                 this.pivot = pivot;
-                this.axis = axis;
+                this.axis = axis.normalized;
                 this.front = front;
             }
 
@@ -202,14 +202,14 @@ namespace OsrDungeon
         private bool hasPose;
 
         // Both grip points must be reachable on the same rigid shaft.
-        private void FitArms(ref PolePose pose, float span)
+        private void FitArms(ref PolePose pose, float span, float reserve = 0)
         {
             for (int i = 0; i < 5; i++)
             {
                 Vector3 grip = pose.axis * span;
                 Vector3 before = pose.pivot;
-                pose.pivot = rightArm.Clamp(pose.pivot - grip) + grip;
-                pose.pivot = leftArm.Clamp(pose.pivot + grip) - grip;
+                pose.pivot = rightArm.Clamp(pose.pivot - grip, reserve) + grip;
+                pose.pivot = leftArm.Clamp(pose.pivot + grip, reserve) - grip;
                 if ((before - pose.pivot).sqrMagnitude < 1e-10f) break;
             }
         }
@@ -217,11 +217,13 @@ namespace OsrDungeon
         internal void Hold(Vector3 grasp, Vector3 floorAxis, float offset, float reach, float rise,
             float probe, Vector3 tip, float length, PoleClearance space, float dt)
         {
+            space.Gather(root.position, length + 1);
             Vector3 pivot = Vector3.Lerp(grasp, carry, rise)
                 + Up * (.117f * Mathf.Sin(Mathf.PI * rise));
             Vector3 axis = Vector3.Slerp(floorAxis, carryAxis, Mathf.SmoothStep(0, 1, rise));
             Vector3 brace = Right * .365f + Forward * .426f + Up * 1.16f;
             pivot = Vector3.Lerp(pivot, root.position + brace, probe);
+            if (probe > 0) tip = space.Surface(pivot, tip);
             axis = Vector3.Slerp(axis, (tip - pivot).normalized, probe);
             float span = Mathf.Lerp(.187f, .148f, probe);
             PolePose pose = new(pivot, axis, length * .5f - offset * (1 - rise));
@@ -232,12 +234,12 @@ namespace OsrDungeon
                 {
                     pose.axis = (tip - pose.pivot).normalized;
                     FitArms(ref pose, span);
+                    tip = space.Surface(pose.pivot, tip);
                     pose.axis = (tip - pose.pivot).normalized;
                 }
             }
             pose.front = Mathf.Lerp(pose.front, (tip - pose.pivot).magnitude, probe);
             pose.front = Mathf.Clamp(pose.front, span + .04f, length - span - .04f);
-            space.Gather(root.position, length + 1);
             pose = AvoidObstacles(space, pose, span, length, reach, rise, probe, dt);
             lastPose = pose;
             hasPose = true;
@@ -267,7 +269,11 @@ namespace OsrDungeon
                 Vector3 through = Vector3.Lerp(root.position, centre, .62f)
                     + side * Mathf.Clamp(lateral, -.26f, .26f)
                     + normal * Vector3.Dot(desired.pivot - centre, normal) + Up * .99f;
-                float align = passage * rise * (1 - probe);
+                // Keep both hands inside the opening when looking across a
+                // jamb. Only release the guide for a probe through the frame.
+                float throughAim = Mathf.InverseLerp(.5f, .8f, Vector3.Dot(desired.axis, normal));
+                float align = passage * rise * (1 - probe * throughAim);
+                desired.front = Mathf.Lerp(desired.front, length * .5f, align);
                 desired.axis = Vector3.Slerp(desired.axis, along, align);
                 desired.pivot = Vector3.Lerp(desired.pivot, through, align);
                 FitArms(ref desired, span);
@@ -281,6 +287,11 @@ namespace OsrDungeon
                 if (reach >= 1) FitArms(ref candidate, span);
                 if (!space.Fit(candidate.pivot, candidate.axis, length, grip, ref candidate.front)) return;
                 float cost = candidate.Difference(desired);
+                if (passage > 0)
+                {
+                    float across = Vector3.Dot(candidate.pivot - centre, Vector3.Cross(normal, Up));
+                    cost += passage * (1 - Mathf.Abs(Vector3.Dot(candidate.axis, normal)) + across * across);
+                }
                 if (hasPose) cost += .32f * candidate.Difference(lastPose);
                 if (cost >= bestCost) return;
                 // Bias towards poses that also fit a short step ahead.
@@ -298,8 +309,11 @@ namespace OsrDungeon
             }
 
             TryPose(desired);
+            float maxTurn = Mathf.Lerp(4.2f, 8f, probe) * dt;
             if (probe >= .999f && bestCost < float.PositiveInfinity && Mathf.Abs(best.front - desired.front) < .001f
-                && (!hasPose || Vector3.Dot(lastPose.axis, best.axis) > .966f))
+                && (!hasPose || (Vector3.Dot(lastPose.axis, best.axis) >= Mathf.Cos(maxTurn)
+                    && Mathf.Abs(lastPose.front - best.front) < 9 * dt
+                    && Vector3.Distance(lastPose.pivot, best.pivot) < 7 * dt)))
                 return best;
             if (bestCost > .012f)
             {
@@ -309,10 +323,18 @@ namespace OsrDungeon
                     TryPose(new PolePose(Vector3.Lerp(lastPose.pivot, desired.pivot, .42f),
                         Vector3.Slerp(lastPose.axis, desired.axis, .19f), desired.front));
                 }
-                // Sweep the ferrule down and around the body. Prefer a small
-                // regrip or a pitch change over turning the pole end for end.
+                // Pass over low clutter with a small wrist or elbow lift first.
                 Vector3 horizontal = Vector3.ProjectOnPlane(desired.axis, Up).normalized;
                 if (horizontal.sqrMagnitude < .5f) horizontal = Forward;
+                for (int i = 1; rise > 0 && i <= 3; i++)
+                {
+                    Vector3 lift = Up * (.065f * i);
+                    Vector3 flatter = Vector3.RotateTowards(desired.axis, horizontal, .105f * i, 0);
+                    TryPose(new PolePose(desired.pivot + lift, desired.axis, desired.front));
+                    TryPose(new PolePose(desired.pivot + lift * .5f, flatter, desired.front));
+                }
+                // Sweep the ferrule down and around the body. Prefer a small
+                // regrip or a pitch change over turning the pole end for end.
                 Vector3 chest = (leftArm.Start + rightArm.Start) * .5f;
                 Vector3 close = chest + Forward * .145f - Up * .22f;
                 for (int i = -4; i <= 4; i++)
@@ -341,27 +363,29 @@ namespace OsrDungeon
             }
 
             if (!hasPose || rise < 1) return best;
-            return EasePole(space, best, span, length, probe, dt);
+            return EasePole(space, best, span, length, maxTurn, probe, dt);
         }
 
-        private PolePose EasePole(PoleClearance space, PolePose best, float span, float length, float probe, float dt)
+        private PolePose EasePole(PoleClearance space, PolePose best, float span, float length, float maxTurn, float probe, float dt)
         {
             // The straight path between two valid poses can hit a corner.
             // Compare short, checked moves, including a change of pitch before
             // turning. Penalise a sudden slide through the hands at a jamb.
             float grip = span + .04f;
             float blend = 1 - Mathf.Exp(-(12 + 19 * probe) * dt);
-            float maxTurn = 8f * dt;
             Vector3 axis = Vector3.RotateTowards(lastPose.axis,
                 Vector3.Slerp(lastPose.axis, best.axis, blend), maxTurn, 0);
             Vector3 pivot = Vector3.Lerp(lastPose.pivot, best.pivot, blend);
-            float slide = Mathf.Lerp(lastPose.front, best.front, blend);
+            float slide = Mathf.MoveTowards(lastPose.front, Mathf.Lerp(lastPose.front, best.front, blend),
+                Mathf.Lerp(3, 7, probe) * dt);
             PolePose result = best;
             float least = float.PositiveInfinity;
-            void Move(Vector3 position, Vector3 direction)
+            void Move(Vector3 position, Vector3 direction, float reserve = .075f)
             {
                 PolePose pose = new(position, direction, slide);
-                FitArms(ref pose, span);
+                // Keep elbow room to absorb the next turn before reaching
+                // full extension. Probe contact can still use the full reach.
+                FitArms(ref pose, span, reserve);
                 if (!space.Fit(pose.pivot, pose.axis, length, grip, ref pose.front)) return;
                 float slip = pose.front - slide;
                 float cost = (pose.pivot - pivot).sqrMagnitude * 3 + (pose.axis - axis).sqrMagnitude
@@ -377,22 +401,38 @@ namespace OsrDungeon
                 Move(Vector3.Lerp(pivot, best.pivot, .33f), axis);
                 Move(pivot, Vector3.Slerp(lastPose.axis, axis, .5f));
                 Move(pivot, Vector3.RotateTowards(lastPose.axis, -Up, maxTurn, 0));
-                Move(pivot, Vector3.RotateTowards(axis, -Up, maxTurn * .5f, 0));
+                Move(pivot + Up * .075f, axis);
                 Move(best.pivot, axis);
-                if (float.IsPositiveInfinity(least))
+            }
+            if (float.IsPositiveInfinity(least) || Mathf.Abs(result.front - slide) > .20f)
+            {
+                // A corner can block every point along the direct hand path.
+                // Search a ring perpendicular to the shaft, keeping the previous
+                // grip within reach while the torso turns around it.
+                Vector3 tangent = Vector3.Cross(lastPose.axis, Up);
+                if (tangent.sqrMagnitude < .001f) tangent = Vector3.Cross(lastPose.axis, Right);
+                tangent.Normalize();
+                Vector3 raised = Vector3.RotateTowards(lastPose.axis, -Up, maxTurn, 0);
+                Move(pivot, lastPose.axis, 0);
+                Move(lastPose.pivot, axis);
+                Move(lastPose.pivot, raised);
+                Move(best.pivot, raised);
+                Move(root.position + Up * 1.15f, raised);
+                Move(lastPose.pivot, lastPose.axis, 0);
+                float cos = Mathf.Cos(maxTurn), sin = Mathf.Sin(maxTurn);
+                for (int i = 0; i < 8; i++)
                 {
-                    // Tuck the hands in while the far end clears the corner.
-                    Vector3 raised = Vector3.RotateTowards(lastPose.axis, -Up, maxTurn, 0);
-                    Move(lastPose.pivot, axis);
-                    Move(lastPose.pivot, raised);
-                    Move(best.pivot, raised);
-                    Move(Vector3.Lerp(pivot, root.position + Up, .4f), raised);
-                    Move(pivot, Quaternion.AngleAxis(maxTurn * Mathf.Rad2Deg, Up) * lastPose.axis);
-                    Move(pivot, Quaternion.AngleAxis(-maxTurn * Mathf.Rad2Deg, Up) * lastPose.axis);
-                    // Let the shoulders turn around a fixed grip for a beat.
-                    // Recheck even the old shaft as the gate may have closed.
-                    if (float.IsPositiveInfinity(least))
-                        Move(lastPose.pivot, lastPose.axis);
+                    Vector3 radial = Quaternion.AngleAxis(i * 45, lastPose.axis) * tangent;
+                    Vector3 alternative = lastPose.axis * cos + radial * sin;
+                    Vector3 shifted = lastPose.pivot + radial * .085f;
+                    Move(shifted, axis);
+                    Move(shifted, raised);
+                    Move(pivot, alternative);
+                    Move(lastPose.pivot, alternative, 0);
+                    Move(shifted, alternative, 0);
+                    Move(shifted, lastPose.axis, 0);
+                    Move(pivot + radial * .19f, alternative);
+                    Move(best.pivot + radial * .19f, alternative);
                 }
             }
             return result;
@@ -414,8 +454,8 @@ namespace OsrDungeon
                 b = End.localPosition.magnitude;
             }
 
-            internal Vector3 Clamp(Vector3 point)
-                => Start + Vector3.ClampMagnitude(point - Start, a + b - .004f);
+            internal Vector3 Clamp(Vector3 point, float reserve)
+                => Start + Vector3.ClampMagnitude(point - Start, a + b - .004f - reserve);
 
             internal void Solve(Vector3 target, Vector3 bend, Quaternion orientation)
             {

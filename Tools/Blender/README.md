@@ -52,11 +52,13 @@ The stance foot stays planted as the other boot swings through. The same distanc
 
 ### Pole clearance
 
-`PoleClearance` uses the full wall footprints with a margin for rock relief, the active door and grate colliders, and boxes for the jambs and lintel. Keep `AddFrame` in sync with the procedural Frame model. Decorative clutter and other characters have no blocking volume in this solver.
+`PoleClearance` uses the full wall footprints with a margin for rock relief, the visible dimensions of the active door leaf and grate, and boxes for the jambs and lintel. Keep `AddFrame` in sync with the procedural Frame model.
 
-`DelverRig` checks free space on both sides of the hands. It slides the grip, pitches the shaft and aligns it with open doorways. It checks the interpolated pose again before solving the arms. Clearance takes priority if the full-length shaft cannot reach the requested contact. The existing XY interaction and trap rules still determine the gameplay result.
+`Dungeon3D` registers the static dressing, rubble, seal, track and pressure plate with `AddProp` after placement. For each readable mesh it builds a world-space box from the transformed vertices once, padded by 36 mm for the shaft. This lets the pole clear the rim of a barrel or the top of a candle cluster. The box covers the entire group, including gaps between bones. When adding a static object, place it through `DressCrypt` or call `AddProp` after setting its final transform. Moving barriers use `AddGate` instead.
 
-To check a layout change, rotate beside a closed door, open it and approach along each jamb. Stop under the lintel and turn in both directions. Repeat at the dropped grate and in a corner. Watch the rear cap as well as the tip, check both hands during the turn, then confirm normal carry resumes in open space.
+`DelverRig` checks free space on both sides of the hands. It slides the grip, pitches the shaft and aligns it with open doorways. The arms retain some reach for the next turn. When interpolation would catch a corner, the solver tries small changes around the previous shaft axis. A probe over low clutter can raise the tip while preserving its XY target. Clearance takes priority if the full-length shaft cannot reach the requested contact. The existing XY interaction and trap rules still determine the gameplay result.
+
+To check a layout change, sweep the tip over both barrels near spawn and probe their tops. Turn beside a closed door, open it and approach along each jamb. Stop under the lintel and turn in both directions. Repeat at the dropped grate and in a corner. Watch the rear cap as well as the tip, check both hands during the turn, then confirm normal carry resumes in open space.
 
 ### Animation direction
 
