@@ -21,6 +21,8 @@ namespace OsrDungeon
         private const float MinZoom = 1.5f;
         private const float MaxZoom = 30f;
 
+        internal Bounds? BoardBounds { get; set; }
+
         private Camera view;
         private Vector3 velocity;
 
@@ -62,9 +64,19 @@ namespace OsrDungeon
 
         private Vector3 TargetPosition()
         {
-            Vector3 position = target.position;
-            position.z = transform.position.z;
-            return position;
+            Vector3 focus = target.position;
+            if (BoardBounds is Bounds board)
+            {
+                // Bias the framing towards the room near an edge, retaining space for the pointer.
+                float x = Mathf.Max(0, board.extents.x - zoom * view.aspect * .74f);
+                float y = Mathf.Max(0, board.extents.y - zoom / transform.forward.z * .72f);
+                focus.x = Mathf.Clamp(focus.x, board.center.x - x, board.center.x + x);
+                focus.y = Mathf.Clamp(focus.y, board.center.y - y, board.center.y + y);
+            }
+
+            Vector3 forward = transform.forward;
+            float depth = (target.position.z - transform.position.z) / forward.z;
+            return focus - forward * depth;
         }
     }
 }

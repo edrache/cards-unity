@@ -34,6 +34,7 @@ namespace OsrDungeon
         [SerializeField] private Transform rig;
         [SerializeField] private Transform rightHand;
         [SerializeField] private DelverProfile profile;
+        [SerializeField] private Vector2 pointerOffset = new Vector2(0f, .8f);
 
         private readonly List<RaycastHit2D> reachHits = new List<RaycastHit2D>();
         private readonly List<RaycastResult> interfaceHits = new List<RaycastResult>();
@@ -43,10 +44,9 @@ namespace OsrDungeon
         private Vector3 rightRest;
         private double reachUntil;
         private float extension;
-        private Vector2 pointerOffset = new Vector2(0f, 0.8f);
         private float requestedRange;
 
-        public Vector2 PointerScreen { get; private set; }
+        public Vector2 PointerScreen => dungeonCamera.WorldToScreenPoint(PointerWorld);
         public Vector2 PointerWorld { get; private set; }
 
         /// <summary>Where the delver faces (the aim rig's up axis).</summary>
@@ -110,12 +110,18 @@ namespace OsrDungeon
             if (hold != null && hold.IsDown)
                 return;
             if (Captured)
-                pointerOffset += Mouse.current.delta.ReadValue() * (WorldUnitsPerPixel(depth) * profile.PointerSensitivity);
+            {
+                Vector2 delta = Mouse.current.delta.ReadValue();
+                // Project the screen displacement onto the XY board along the view ray.
+                Transform view = dungeonCamera.transform;
+                Vector3 world = view.right * delta.x + view.up * delta.y;
+                world -= view.forward * (world.z / view.forward.z);
+                pointerOffset += (Vector2)world * (WorldUnitsPerPixel(depth) * profile.PointerSensitivity);
+            }
 
             pointerOffset = Vector2.ClampMagnitude(pointerOffset, PointerRange);
             requestedRange = 0f;
             PointerWorld = origin + pointerOffset;
-            PointerScreen = dungeonCamera.WorldToScreenPoint(new Vector3(PointerWorld.x, PointerWorld.y, transform.position.z));
             Vector2 direction = pointerOffset;
             if (direction.sqrMagnitude > 0.0001f)
                 rig.rotation = Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.up, direction));

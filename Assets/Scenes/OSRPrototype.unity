@@ -3716,6 +3716,7 @@ GameObject:
   - component: {fileID: 1592360763}
   - component: {fileID: 1592360764}
   - component: {fileID: 1592360760}
+  - component: {fileID: 1592360765}
   m_Layer: 0
   m_Name: Delver
   m_TagString: Untagged
@@ -3874,6 +3875,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 034dfc94393ee4128a49ab0533678710, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DelverAim
+  pointerOffset: {x: 0.50, y: -0.26}
   dungeonCamera: {fileID: 256733297}
   interfaceRaycaster: {fileID: 493980830}
   rig: {fileID: 1272089937}
@@ -3927,6 +3929,23 @@ MonoBehaviour:
   leftHand: {fileID: 1418289632}
   rightHand: {fileID: 240412987}
   profile: {fileID: 11400000, guid: 9b50c1e5f26e94a3f931367e24817cda, type: 2}
+--- !u!114 &1592360765
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1592360750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c98acf5cda1846abb7c3d050340b4a7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.Delver3D
+  model: {fileID: -8679921383154817045, guid: 6f6f290cb73d749c6ba9a42d57c6608c, type: 3}
+  kit: {fileID: -8679921383154817045, guid: 950795b70c80c4bc2b627f9b29bc50d0, type: 3}
+  flame: {fileID: 670459077}
+  carriedPole: {fileID: 856345322}
+  profile: {fileID: 11400000, guid: 9b50c1e5f26e94a3f931367e24817cda, type: 2}
 --- !u!1 &1611196365
 GameObject:
   m_ObjectHideFlags: 0
@@ -3936,6 +3955,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1611196366}
+  - component: {fileID: 1611196367}
   m_Layer: 0
   m_Name: Dungeon
   m_TagString: Untagged
@@ -3971,6 +3991,32 @@ Transform:
   - {fileID: 3968899412954729418}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1611196367
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1611196365}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb64fab786fa74745a1b923bd4832a7f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.Dungeon3D
+  view: {fileID: 256733297}
+  floor: {fileID: 8936443413248518157}
+  walls: {fileID: 7439626566512036488}
+  kit: {fileID: -8679921383154817045, guid: 950795b70c80c4bc2b627f9b29bc50d0, type: 3}
+  loosePole: {fileID: 2026328701}
+  seal: {fileID: 1984693546}
+  grate: {fileID: 1297160783}
+  rubble:
+  - {fileID: 1771557587}
+  - {fileID: 1571218892}
+  - {fileID: 2125266916}
+  - {fileID: 1309045329}
+  plate: {fileID: 1648678861}
+  feedback: {fileID: 6872000004}
 --- !u!1 &1648678860
 GameObject:
   m_ObjectHideFlags: 0
@@ -5706,7 +5752,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 985b456a865d94880bf6d646e1429142, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.DungeonAmbience
-  profile: {fileID: 0}
+  profile: {fileID: 11400000, guid: 6b1e4e9ef756c417686d7bed5c0343de, type: 2}
 --- !u!4 &213251434679077887
 Transform:
   m_ObjectHideFlags: 0
@@ -10712,7 +10758,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.CameraFollow
   target: {fileID: 1592360755}
   smoothTime: 0.12
-  zoom: 2.55
+  zoom: 2.25
   scrollWheelZoom: 1
   scrollStep: 0.12
 --- !u!1660057539 &9223372036854775807

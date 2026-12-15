@@ -56,6 +56,8 @@ namespace OsrDungeon
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
         public bool LanternInFlight { get; private set; }
+        public float FlightProgress { get; private set; }
+        public float FlightHeight => LanternInFlight ? Mathf.Sin(Mathf.PI * FlightProgress) * profile.ThrowArcHeight : 0f;
         /// <summary>The pole is out of the hands: on the floor or jammed in a hinge.</summary>
         public bool PoleLying => !HoldsPole && loosePole != null && loosePole.activeSelf;
         public Vector2 LoosePolePosition => loosePole.transform.position;
@@ -318,9 +320,9 @@ namespace OsrDungeon
             float duration = profile.ThrowFlightTime;
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
-                float k = t / duration;
-                Vector2 ground = Vector2.Lerp(start, landing, k);
-                lantern.position = new Vector3(ground.x, ground.y + Mathf.Sin(Mathf.PI * k) * profile.ThrowArcHeight, start.z);
+                FlightProgress = t / duration;
+                Vector2 ground = Vector2.Lerp(start, landing, FlightProgress);
+                lantern.position = new Vector3(ground.x, ground.y + FlightHeight, start.z);
                 yield return null;
             }
 
