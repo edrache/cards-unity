@@ -62,7 +62,12 @@ namespace OsrDungeon
                     sprite.forceRenderingOff = true;
 
             sight = new CryptSight(walls);
-            sight.AddGate(grate.GetComponent<Collider2D>());
+            var clearance = delver.GetComponent<Delver3D>().Clearance;
+            foreach (Vector4 wall in sight.Walls)
+                clearance.AddWall(new Vector3(wall.x, wall.y), new Vector3(wall.z, wall.w));
+            Collider2D barsCollider = grate.GetComponent<Collider2D>();
+            sight.AddGate(barsCollider);
+            clearance.AddGate(barsCollider);
             BuildTiles();
             DressCrypt();
             // The life-size traveller needs clearance for the brim and candle.
@@ -74,6 +79,8 @@ namespace OsrDungeon
                 foreach (var sprite in door.GetComponentsInChildren<SpriteRenderer>(true))
                     sprite.forceRenderingOff = true;
                 sight.AddGate(door.Target);
+                clearance.AddGate(door.Target);
+                clearance.AddFrame(door, portalScale);
                 float width = door.Doorway.size.x / 1.5f;
                 Place("Frame", door.transform).localScale = new Vector3(width, portalScale, 1);
                 Place("Door", door.Target.transform).localScale = new Vector3(width, portalScale, 1);

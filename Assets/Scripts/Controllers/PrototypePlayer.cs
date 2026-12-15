@@ -18,6 +18,7 @@ namespace OsrDungeon
         [SerializeField] private Lever[] levers = new Lever[0];
 
         private Rigidbody2D body;
+        private Delver3D traveller;
         private DelverHands hands;
         private DelverAim aim;
         private DoorOperator doors;
@@ -41,6 +42,7 @@ namespace OsrDungeon
             hands = GetComponent<DelverHands>();
             aim = GetComponent<DelverAim>();
             doors = GetComponent<DoorOperator>();
+            TryGetComponent(out traveller);
             TryGetComponent(out fall);
             TryGetComponent(out hold);
             TryGetComponent(out teleport);
@@ -183,7 +185,8 @@ namespace OsrDungeon
         private void FixedUpdate()
         {
             // Busy states may begin between Update and FixedUpdate; never let last frame's input move a held delver.
-            body.linearVelocity = IsHeld ? Vector2.zero : movement * profile.MoveSpeed;
+            float pace = traveller && traveller.isActiveAndEnabled ? traveller.Motion.pace : 1f;
+            body.linearVelocity = IsHeld ? Vector2.zero : movement * (profile.MoveSpeed * pace);
         }
     }
 }

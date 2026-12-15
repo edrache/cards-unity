@@ -14,6 +14,27 @@ namespace OsrDungeon
         [SerializeField] private SpriteRenderer carriedPole;
         [SerializeField] private DelverProfile profile;
 
+        [System.Serializable]
+        public sealed class MotionSettings
+        {
+            [Tooltip("Fraction of profile move speed. The default gives about 2.4 steps per second.")]
+            [Range(.2f, 1)] public float pace = .38f;
+            [Tooltip("Bend the knees, lower the hands and soften foot contact.")]
+            [Range(0, 1)] public float caution = .82f;
+            [Tooltip("Forward hunch and lean into the direction of travel.")]
+            [Range(0, 1)] public float lean = .74f;
+            [Range(0, 1.5f)] public float weightShift = .92f;
+            [Range(0, 1.5f)] public float footLift = .78f;
+            [Range(0, 1.5f)] public float lookAround = .85f;
+            [Range(0, 1.5f)] public float idleSway = .88f;
+            [Range(.25f, 2)] public float idleTempo = .92f;
+        }
+
+        [SerializeField] private MotionSettings motion = new();
+        public MotionSettings Motion => motion;
+        internal PoleClearance Clearance { get; } = new();
+        private DelverGait gait;
+
         private static readonly int Lantern = Shader.PropertyToID("_CryptLantern");
         private static readonly int CarriedFlame = Shader.PropertyToID("_CarriedFlame");
         private static readonly Vector3 Up = Vector3.back;
@@ -37,7 +58,8 @@ namespace OsrDungeon
             foreach (var sprite in GetComponentsInChildren<SpriteRenderer>(true))
                 sprite.forceRenderingOff = true;
 
-            rig = new DelverRig(Instantiate(model, transform, false), profile);
+            gait = GetComponent<DelverGait>();
+            rig = new DelverRig(Instantiate(model, transform, false), profile, motion);
             hands.PolePickedUp += BeginPickup;
             hands.PoleProbed += BeginProbe;
             socket = rig.Candle.localPosition;
@@ -113,14 +135,15 @@ namespace OsrDungeon
             if (jab > 0)
                 gaze = Mathf.LerpAngle(gaze, Vector2.SignedAngle(Vector2.up, probePoint - transform.position), jab);
             angle = Mathf.MoveTowardsAngle(angle, gaze, dt * 740);
-            rig.Step(Quaternion.AngleAxis(angle, Vector3.forward) * Vector3.up,
-                down * (1 - rise), probe, windup, dt);
+            if (rig.Step(Quaternion.AngleAxis(angle, Vector3.forward) * Vector3.up,
+                down * (1 - rise), probe, windup, dt) && gait && gait.isActiveAndEnabled)
+                gait.PlayFootstep(1 - .66f * motion.caution);
             if (hands.HoldsPole)
             {
                 Vector3 near = transform.position + rig.Forward * .42f + Up * .027f;
                 Vector3 contact = near + Vector3.ClampMagnitude(floorGrip - near, .065f);
                 rig.Hold(Vector3.Lerp(floorGrip, contact, reach), floorAxis, gripOffset,
-                    reach, rise, probe, Vector3.Lerp(tip, probePoint, jab), StaffLength);
+                    reach, rise, probe, Vector3.Lerp(tip, probePoint, jab), StaffLength, Clearance, dt);
             }
             else
             {

@@ -33,6 +33,31 @@ The character's Finish UV layer encodes metal (U=1), leather (U=0.5) and cloth (
 
 `DelverRig` advances the cloth cycle by distance travelled and solves the elbows and knees after sampling the clips. A cycle covers two steps from the delver profile. `Delver3D` drives a single shaft across pickup, carry and probing. Both hands follow points on that shaft. The interaction state changes immediately so movement and probing remain responsive. At long pickup distances the shaft slides into reach during the crouch. The candle uses the existing lantern timer and throw path.
 
+### Tuning the cautious walk
+
+In OSRPrototype, select **Delver → Delver 3D → Motion**. Edit the sliders during Play to preview them. Save persistent changes on the scene instance outside Play. Systems that respond to conditions can adjust the same per-character values through `Delver3D.Motion`.
+
+| Control | Effect |
+|---|---|
+| Pace | Multiplier on the 3D player's actual movement speed. At 0.38, a 3.2 m/s profile gives 1.22 m/s or 2.38 steps per second at full input. |
+| Caution | Lowers the hips and hands, softens vertical motion and reduces footstep volume. |
+| Lean | Forward hunch and additional lean into movement, including strafing. |
+| Weight Shift | Sideways transfer of weight and counterrotation of the shoulders. |
+| Foot Lift | Height and roll of the swinging boot. |
+| Look Around | Strength of the head turns, which fade when probing or picking up the pole. |
+| Idle Sway | Side-to-side sway and forward rocking. Breathing remains independent. |
+| Idle Tempo | Speed of the breathing, glances and weight changes. |
+
+The stance foot stays planted as the other boot swings through. The same distance clock triggers the 3D footstep sounds. The base movement profile and 2D walk retain their own tuning.
+
+### Pole clearance
+
+`PoleClearance` uses the full wall footprints with a margin for rock relief, the active door and grate colliders, and boxes for the jambs and lintel. Keep `AddFrame` in sync with the procedural Frame model. Decorative clutter and other characters have no blocking volume in this solver.
+
+`DelverRig` checks free space on both sides of the hands. It slides the grip, pitches the shaft and aligns it with open doorways. It checks the interpolated pose again before solving the arms. Clearance takes priority if the full-length shaft cannot reach the requested contact. The existing XY interaction and trap rules still determine the gameplay result.
+
+To check a layout change, rotate beside a closed door, open it and approach along each jamb. Stop under the lintel and turn in both directions. Repeat at the dropped grate and in a corner. Watch the rear cap as well as the tip, check both hands during the turn, then confirm normal carry resumes in open space.
+
 ### Animation direction
 
 | Principles | Application |

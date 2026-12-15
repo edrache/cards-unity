@@ -11,7 +11,10 @@ namespace OsrDungeon
         private readonly DelverProfile profile;
         private readonly Animation cloth;
         private readonly AnimationState walk, idle;
-        private Vector3 previous, travel;
+        private readonly Delver3D.MotionSettings motion;
+        private Vector3 previous, travel, momentum;
+        private Vector3? leftPlant, rightPlant;
+        private float idleClock;
         private float cycle, weight, swing, drape, drapeSpeed;
         private Vector3 carry, carryAxis;
         private Quaternion basis;
@@ -21,10 +24,11 @@ namespace OsrDungeon
         internal Transform Candle { get; }
         internal Transform Staff { get; }
 
-        internal DelverRig(Transform avatar, DelverProfile tuning)
+        internal DelverRig(Transform avatar, DelverProfile tuning, Delver3D.MotionSettings settings)
         {
             root = avatar;
             profile = tuning;
+            motion = settings;
             previous = root.position;
             torso = root.Find("Body");
             head = torso.Find("Head");
@@ -46,28 +50,34 @@ namespace OsrDungeon
             idle.speed = walk.speed = 0;
         }
 
-        // Key poses are timed by distance. The follow-through of the cloth runs
-        // on the same clock, so a change of speed cannot separate the two.
-        internal void Step(Vector3 facing, float crouch, float probe, float anticipation, float dt)
+        // Drive the soles, cloth and contact sounds from the same travelled distance.
+        internal bool Step(Vector3 facing, float crouch, float probe, float anticipation, float dt)
         {
             Vector3 delta = root.position - previous;
             previous = root.position;
             float distance = delta.magnitude;
             if (distance > profile.StepLength * 2)
+            {
                 distance = weight = 0;
+                momentum = Vector3.zero;
+                hasPose = false;
+            }
+            float oldCycle = cycle;
             if (distance > .00001f)
             {
                 cycle = Mathf.Repeat(cycle + distance / (2 * profile.StepLength), 1);
                 travel = delta / distance;
             }
             float speed = distance / Mathf.Max(.0001f, dt);
-            float target = Mathf.Clamp01(speed / (profile.FullSwaySpeed * .36f));
+            float target = Mathf.Clamp01(speed / .62f);
             weight = Mathf.MoveTowards(weight, target, dt * profile.SwayResponse);
+            momentum = Vector3.Lerp(momentum, travel * target, 1 - Mathf.Exp(-8 * dt));
             float phase = cycle * 2 * Mathf.PI;
             swing = Mathf.Cos(phase) * weight;
-            float sway = Mathf.Sin(phase) * weight;
-
-            idle.normalizedTime = Mathf.Repeat(Time.time * profile.BreathsPerSecond, 1);
+            float sway = Mathf.Sin(phase - .23f) * weight * motion.weightShift;
+            float caution = motion.caution;
+            idleClock += dt * motion.idleTempo;
+            idle.normalizedTime = Mathf.Repeat(idleClock * profile.BreathsPerSecond, 1);
             walk.normalizedTime = cycle;
             walk.weight = weight;
             idle.weight = 1 - weight;
@@ -75,121 +85,317 @@ namespace OsrDungeon
 
             basis = Quaternion.LookRotation(facing, Up) * Dungeon3D.Upright;
             root.rotation = basis;
-            // Shift weight, look into the dark, hold, then overshoot slightly
-            // on the way back. The gaze leads the shoulders and the pole.
-            float rest = (1 - weight) * (1 - crouch) * (1 - probe);
-            float t = Mathf.Repeat(Time.time, 9.6f);
-            float glance = rest * (Beat(t, .72f, 1.22f, 2.14f, 2.81f) - .18f * Beat(t, 2.67f, 2.92f, 3, 3.54f)
-                - .78f * Beat(t, 5.4f, 6.31f, 6.72f, 7.23f));
-            float shift = rest * (Beat(t, 1.05f, 1.83f, 3.1f, 4.2f) - Beat(t, 5.67f, 6.5f, 7.32f, 8.56f));
-            float breath = Mathf.Sin(idle.normalizedTime * 2 * Mathf.PI) * rest;
-            // Compress after heel contact, then rise over the planted foot.
-            float stride = Mathf.Repeat(cycle * 2, 1);
-            float dip = Beat(stride, 0, .14f, .15f, .46f);
-            float rise = Beat(stride, .19f, .6f, .63f, 1);
-            float hip = .856f + profile.Breathing * breath - .024f * Mathf.Abs(shift)
-                + weight * (-.03f - .026f * dip + profile.StepBob * rise);
-            float lean = 7 + weight * 5 + breath * 1.7f + probe * 14 - anticipation * 6;
-            float twist = -profile.ShoulderRoll * swing + shift * 9 + probe * 30;
+            float free = (1 - crouch) * (1 - probe);
+            float rest = (1 - weight) * free;
+            float t = Mathf.Repeat(idleClock, 11.7f);
+            // The gaze finds something before the shoulders commit. Keep a little
+            // independent motion between the long looks, even in mid-stride.
+            float glance = motion.lookAround * free * (1 - .45f * weight)
+                * (Beat(t, .55f, 1.16f, 2.03f, 2.94f) - .16f * Beat(t, 2.81f, 3.12f, 3.2f, 3.7f)
+                - .81f * Beat(t, 4.93f, 5.68f, 6.43f, 7.24f) + .38f * Beat(t, 8.6f, 9.02f, 9.31f, 9.88f)
+                + .10f * Mathf.Sin(idleClock * 2.4f));
+            float shift = rest * motion.idleSway * (.58f * Mathf.Sin(idleClock * 1.52f - .64f)
+                + .31f * Mathf.Sin(idleClock * 2.23f) + .21f * Mathf.Sin(idleClock * .83f));
+            float rock = rest * motion.idleSway * Mathf.Sin(idleClock * 1.74f + .47f);
+            float breath = Mathf.Sin(idle.normalizedTime * 2 * Mathf.PI) * free * (1 - .66f * weight);
+            float ahead = Vector3.Dot(momentum, Forward);
+            float side = Vector3.Dot(momentum, Right);
+            float roll = Mathf.Sin(2 * phase - 1.23f) * weight;
+            float hip = .85f - caution * (.068f + .044f * weight) - .023f * weight
+                + profile.Breathing * breath - .016f * Mathf.Abs(shift)
+                + profile.StepBob * (.58f - .35f * caution) * roll;
+            float lean = 6 + motion.lean * (11 + 9 * weight + 7 * ahead) + 2.6f * rock
+                + 1.55f * breath + 1.45f * roll + probe * 9 - anticipation * 6;
+            float twist = -profile.ShoulderRoll * swing * motion.weightShift + shift * 7 + glance * 6 + probe * 30;
             torso.position = root.position + Up * Mathf.Lerp(hip, .36f, crouch)
-                + Right * (profile.SideShift * 2.35f * sway + .052f * shift)
-                + Forward * (-.085f * crouch + .042f * probe - .04f * anticipation);
+                + (1 - crouch) * (Right * (profile.SideShift * 4.5f * sway + .053f * shift)
+                    + Forward * (-.078f * motion.lean + .029f * rock + .042f * probe - .04f * anticipation)
+                    + momentum * .041f) - Forward * (.085f * crouch);
             torso.rotation = basis * Quaternion.Euler(Mathf.Lerp(lean, 67, crouch),
-                (sway * 3.1f + shift * 4) * (1 - crouch), twist * (1 - crouch));
-            head.rotation = basis * Quaternion.Euler(1 + 31 * crouch + 12 * probe - 6 * Mathf.Abs(glance)
-                + 2.7f * weight * Mathf.Sin(2 * phase - .81f) + 2 * breath, -sway * 2 + 5 * glance, 38 * glance + swing * 3);
-            skirt.rotation = basis * Quaternion.Euler(6 * weight, 0, 0) * skirt.localRotation;
+                (sway * 3.3f + shift * 4 + side * 8 * motion.lean) * (1 - crouch), twist * (1 - crouch));
+            head.rotation = basis * Quaternion.Euler(3 + 29 * crouch + 10 * probe + 4 * caution * free
+                - 7 * Mathf.Abs(glance) + .8f * roll + 1.5f * breath + rock,
+                -sway * 1.5f + 5 * glance - 2 * shift, 34 * glance + swing * 2 - side * 11 * free);
+            skirt.rotation = basis * Quaternion.Euler(7 * weight + 4 * caution, 0, 0) * skirt.localRotation;
 
-            // Gravity pulls down on the hem. Let it lag the bend and sweep
-            // forward as the traveller stands up again.
             if (dt > 0)
-                drape = Mathf.SmoothDamp(drape, 22f * crouch + 9f * probe, ref drapeSpeed, .16f, Mathf.Infinity, dt);
+                drape = Mathf.SmoothDamp(drape, 22f * crouch + 9f * probe + 8 * motion.lean * weight,
+                    ref drapeSpeed, .16f, Mathf.Infinity, dt);
             capeLeft.localRotation *= Quaternion.Euler(-drape, 0, 0);
             capeRight.localRotation *= Quaternion.Euler(-drape * .86f, 0, 0);
 
-            Foot(rightLeg, 1, cycle, crouch);
-            Foot(leftLeg, -1, Mathf.Repeat(cycle + .5f, 1), crouch);
-            // Let the hands settle a beat after the head changes direction.
-            carry = root.position + Right * (.025f + shift * .06f) + Forward * (.397f + probe * .015f)
-                + Up * (1.084f + .021f * breath + .055f * shift + .029f * weight * Mathf.Sin(2 * phase - .95f)
-                    - .052f * weight + .067f * anticipation);
-            carryAxis = (-Right * .78f + Forward * (.38f + shift * .13f + swing * .08f)
-                - Up * (.56f + .083f * shift + .09f * sway)).normalized;
+            Foot(rightLeg, 1, cycle, crouch, ref rightPlant);
+            Foot(leftLeg, -1, Mathf.Repeat(cycle + .5f, 1), crouch, ref leftPlant);
+            carry = root.position + Right * (.025f + shift * .06f + .046f * sway) + momentum * .048f
+                + Forward * (.434f + probe * .015f + .036f * rock + weight * .038f)
+                + Up * (1.084f - .088f * caution + .021f * breath + .049f * shift + .014f * roll
+                    - .041f * weight + .067f * anticipation);
+            carryAxis = (-Right * .78f + Forward * (.38f + shift * .13f + swing * .08f + glance * .07f)
+                - Up * (.56f + .083f * shift + .069f * sway)).normalized;
+            return speed > .18f && (oldCycle < .5f) != (cycle < .5f);
         }
 
         internal static float Beat(float t, float start, float peak, float hold, float end)
             => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(start, peak, t))
                 * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(hold, end, t));
 
-        private void Foot(Limb leg, int side, float t, float crouch)
+        private void Foot(Limb leg, int side, float t, float crouch, ref Vector3? plant)
         {
             float airborne = Mathf.Clamp01(t * 2 - 1);
-            float arc = Mathf.Sin(Mathf.PI * airborne) * weight;
+            float arc = Mathf.Sin(Mathf.PI * airborne) * weight * motion.footLift;
             float reach = t < .5f ? .5f - 2 * t : Mathf.SmoothStep(-.5f, .5f, airborne);
-            Vector3 ahead = Vector3.Lerp(Forward, travel * (Vector3.Dot(Forward, travel) < -.15f ? -1 : 1),
-                weight * .42f).normalized;
-            Vector3 foot = root.position + Right * (side * (.11f + .063f * crouch + .031f * arc))
-                + travel * (reach * profile.StepLength * weight)
-                + Up * (.089f + arc * (.18f - .078f * airborne))
+            // Turn the toes partway into a sidestep without flipping the knees
+            // when the delver changes from strafing to backing away.
+            Vector3 ahead = (Forward + Vector3.ProjectOnPlane(momentum, Forward) * .68f).normalized;
+            float lift = (.103f - .054f * motion.caution) * arc;
+            Vector3 foot = root.position + Right * (side * (.11f + .063f * crouch + .024f * arc))
+                + travel * (reach * profile.StepLength * weight) + Up * (.089f + lift)
                 + Forward * (side * (.071f * (1 - weight) + .032f * crouch));
+            // Lock the stance foot in world space. Release the lock gradually
+            // on a sharp turn, a stop or a reach down to the floor.
+            if (t >= .5f || weight < .98f || crouch > .01f)
+                plant = null;
+            else
+            {
+                if (plant.HasValue)
+                    foot += Vector3.ClampMagnitude(plant.Value - foot, .084f);
+                plant = foot;
+            }
             Vector3 knee = ahead + Right * (side * (.16f + .62f * crouch));
             Quaternion shoe = Quaternion.LookRotation(ahead, Up) * Dungeon3D.Upright
-                * Quaternion.Euler(arc * (52 - airborne * 83), 0, side * 8);
+                * Quaternion.Euler(arc * (21 - airborne * 34), 0, side * 7);
             leg.Solve(foot, knee, shoe);
         }
 
         private Vector3 RestHand(int side)
         {
             Vector3 shoulder = side > 0 ? rightArm.Start : leftArm.Start;
-            return shoulder + Right * (side * .105f) - Up * (.592f - .07f * swing * swing)
-                + Forward * .064f - travel * (side * swing * profile.HandSwing * 4.4f);
+            return shoulder + Right * (side * .105f) - Up * (.59f - motion.caution * .089f - .045f * swing * swing)
+                + Forward * (.064f + .125f * motion.caution) - momentum * (side * swing * profile.HandSwing * 2.83f);
         }
 
         internal void FreeHands()
         {
+            hasPose = false;
             rightArm.Solve(RestHand(1), Right * .65f - Forward, basis);
             leftArm.Solve(RestHand(-1), -Right * .65f - Forward, basis);
         }
 
-        // Fit a single rigid shaft into both reach spheres before solving either arm.
-        // On a probe the ferrule stays pinned to the gameplay contact.
+        private struct PolePose
+        {
+            public Vector3 pivot, axis;
+            public float front;
+
+            public PolePose(Vector3 pivot, Vector3 axis, float front)
+            {
+                this.pivot = pivot;
+                this.axis = axis;
+                this.front = front;
+            }
+
+            public float Difference(PolePose other)
+                => (axis - other.axis).sqrMagnitude + 3 * (pivot - other.pivot).sqrMagnitude
+                    + .65f * (front - other.front) * (front - other.front);
+        }
+
+        private PolePose lastPose;
+        private bool hasPose;
+
+        // Both grip points must be reachable on the same rigid shaft.
+        private void FitArms(ref PolePose pose, float span)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 grip = pose.axis * span;
+                Vector3 before = pose.pivot;
+                pose.pivot = rightArm.Clamp(pose.pivot - grip) + grip;
+                pose.pivot = leftArm.Clamp(pose.pivot + grip) - grip;
+                if ((before - pose.pivot).sqrMagnitude < 1e-10f) break;
+            }
+        }
+
         internal void Hold(Vector3 grasp, Vector3 floorAxis, float offset, float reach, float rise,
-            float probe, Vector3 tip, float length)
+            float probe, Vector3 tip, float length, PoleClearance space, float dt)
         {
             Vector3 pivot = Vector3.Lerp(grasp, carry, rise)
                 + Up * (.117f * Mathf.Sin(Mathf.PI * rise));
             Vector3 axis = Vector3.Slerp(floorAxis, carryAxis, Mathf.SmoothStep(0, 1, rise));
-            // Lead with the left shoulder and pass the butt outside the right sleeve.
             Vector3 brace = Right * .365f + Forward * .426f + Up * 1.16f;
             pivot = Vector3.Lerp(pivot, root.position + brace, probe);
             axis = Vector3.Slerp(axis, (tip - pivot).normalized, probe);
             float span = Mathf.Lerp(.187f, .148f, probe);
-            if (reach >= 1f)
+            PolePose pose = new(pivot, axis, length * .5f - offset * (1 - rise));
+            if (reach >= 1)
             {
-                for (int i = 0; i < 5; i++)
+                FitArms(ref pose, span);
+                if (probe >= .999f)
                 {
-                    if (probe >= .999f)
-                        axis = (tip - pivot).normalized;
-                    pivot = rightArm.Clamp(pivot - span * axis) + span * axis;
-                    pivot = leftArm.Clamp(pivot + span * axis) - span * axis;
+                    pose.axis = (tip - pose.pivot).normalized;
+                    FitArms(ref pose, span);
+                    pose.axis = (tip - pose.pivot).normalized;
+                }
+            }
+            pose.front = Mathf.Lerp(pose.front, (tip - pose.pivot).magnitude, probe);
+            pose.front = Mathf.Clamp(pose.front, span + .04f, length - span - .04f);
+            space.Gather(root.position, length + 1);
+            pose = AvoidObstacles(space, pose, span, length, reach, rise, probe, dt);
+            lastPose = pose;
+            hasPose = true;
+            Vector3 centre = pose.pivot + pose.axis * (pose.front - length * .5f);
+            Staff.SetPositionAndRotation(centre, Quaternion.FromToRotation(Vector3.right, pose.axis));
+            Quaternion grip = Quaternion.Slerp(Quaternion.identity,
+                Quaternion.FromToRotation(Up, -pose.axis), reach) * basis;
+            rightArm.Solve(Vector3.Lerp(RestHand(1), pose.pivot - span * pose.axis, reach), Right * .85f - Forward * .66f - Up, basis);
+            leftArm.Solve(Vector3.Lerp(RestHand(-1), pose.pivot + span * pose.axis, reach), -Right * .85f - Forward * .66f - Up, basis);
+            leftArm.End.rotation = rightArm.End.rotation = grip;
+        }
+
+        private PolePose AvoidObstacles(PoleClearance space, PolePose desired, float span, float length,
+            float reach, float rise, float probe, float dt)
+        {
+            float grip = span + .04f;
+            float passage = space.Passage(root.position, out Vector3 centre, out Vector3 normal);
+            if (passage > 0)
+            {
+                // Pick the end already pointing into the opening. Keep this sign
+                // through a turn so the shaft never spins across the doorposts.
+                if (Vector3.Dot(hasPose ? lastPose.axis : desired.axis, normal) < 0) normal = -normal;
+                Vector3 along = (normal - Up * .43f).normalized;
+                Vector3 side = Vector3.Cross(normal, Up);
+                float lateral = Vector3.Dot(desired.pivot - root.position, side)
+                    + .28f * Vector3.Dot(Right, side);
+                Vector3 through = Vector3.Lerp(root.position, centre, .62f)
+                    + side * Mathf.Clamp(lateral, -.26f, .26f)
+                    + normal * Vector3.Dot(desired.pivot - centre, normal) + Up * .99f;
+                float align = passage * rise * (1 - probe);
+                desired.axis = Vector3.Slerp(desired.axis, along, align);
+                desired.pivot = Vector3.Lerp(desired.pivot, through, align);
+                FitArms(ref desired, span);
+            }
+
+            PolePose best = desired;
+            float bestCost = float.PositiveInfinity;
+            Vector3 preview = momentum * (.18f * rise * (1 - probe));
+            void TryPose(PolePose candidate)
+            {
+                if (reach >= 1) FitArms(ref candidate, span);
+                if (!space.Fit(candidate.pivot, candidate.axis, length, grip, ref candidate.front)) return;
+                float cost = candidate.Difference(desired);
+                if (hasPose) cost += .32f * candidate.Difference(lastPose);
+                if (cost >= bestCost) return;
+                // Bias towards poses that also fit a short step ahead.
+                float future = candidate.front;
+                if (preview.sqrMagnitude > .0001f)
+                {
+                    if (!space.Fit(candidate.pivot + preview, candidate.axis, length, grip, ref future))
+                        cost += .32f;
+                    else
+                        cost += .42f * Mathf.Abs(candidate.front - future);
+                }
+                if (cost >= bestCost) return;
+                best = candidate;
+                bestCost = cost;
+            }
+
+            TryPose(desired);
+            if (probe >= .999f && bestCost < float.PositiveInfinity && Mathf.Abs(best.front - desired.front) < .001f
+                && (!hasPose || Vector3.Dot(lastPose.axis, best.axis) > .966f))
+                return best;
+            if (bestCost > .012f)
+            {
+                if (hasPose)
+                {
+                    TryPose(new PolePose(desired.pivot, lastPose.axis, desired.front));
+                    TryPose(new PolePose(Vector3.Lerp(lastPose.pivot, desired.pivot, .42f),
+                        Vector3.Slerp(lastPose.axis, desired.axis, .19f), desired.front));
+                }
+                // Sweep the ferrule down and around the body. Prefer a small
+                // regrip or a pitch change over turning the pole end for end.
+                Vector3 horizontal = Vector3.ProjectOnPlane(desired.axis, Up).normalized;
+                if (horizontal.sqrMagnitude < .5f) horizontal = Forward;
+                Vector3 chest = (leftArm.Start + rightArm.Start) * .5f;
+                Vector3 close = chest + Forward * .145f - Up * .22f;
+                for (int i = -4; i <= 4; i++)
+                {
+                    Vector3 direction = Quaternion.AngleAxis(i * 22.5f, Up) * horizontal;
+                    Vector3 slant = direction * .8f - Up * .6f;
+                    Vector3 raised = (direction - Up * 2.06f).normalized;
+                    TryPose(new PolePose(desired.pivot, slant, desired.front));
+                    TryPose(new PolePose(desired.pivot, raised, desired.front));
+                    TryPose(new PolePose(close, slant, desired.front));
+                    TryPose(new PolePose(close, raised, desired.front));
+                }
+                TryPose(new PolePose(close, -Up, desired.front));
+                Vector3 tucked = root.position + Up * 1.04f;
+                TryPose(new PolePose(tucked + Right * .25f, -Up, desired.front));
+                TryPose(new PolePose(tucked - Right * .25f, -Up, desired.front));
+                if (float.IsPositiveInfinity(bestCost))
+                    TryPose(new PolePose(tucked, -Up, desired.front));
+                if (passage > 0)
+                {
+                    // A last resort under the lintel when turning at a jamb.
+                    Vector3 middle = centre + Up * 1.04f;
+                    TryPose(new PolePose(middle, normal, length * .5f));
+                    TryPose(new PolePose(middle, -normal, length * .5f));
                 }
             }
 
-            float front = Mathf.Lerp(length * .5f - offset, length * .5f, rise);
-            front = Mathf.Lerp(front, (tip - pivot).magnitude, probe);
-            front = Mathf.Clamp(front, span + .04f, length - span - .04f);
-            if (axis.z * front > -pivot.z - .006f)
+            if (!hasPose || rise < 1) return best;
+            return EasePole(space, best, span, length, probe, dt);
+        }
+
+        private PolePose EasePole(PoleClearance space, PolePose best, float span, float length, float probe, float dt)
+        {
+            // The straight path between two valid poses can hit a corner.
+            // Compare short, checked moves, including a change of pitch before
+            // turning. Penalise a sudden slide through the hands at a jamb.
+            float grip = span + .04f;
+            float blend = 1 - Mathf.Exp(-(12 + 19 * probe) * dt);
+            float maxTurn = 8f * dt;
+            Vector3 axis = Vector3.RotateTowards(lastPose.axis,
+                Vector3.Slerp(lastPose.axis, best.axis, blend), maxTurn, 0);
+            Vector3 pivot = Vector3.Lerp(lastPose.pivot, best.pivot, blend);
+            float slide = Mathf.Lerp(lastPose.front, best.front, blend);
+            PolePose result = best;
+            float least = float.PositiveInfinity;
+            void Move(Vector3 position, Vector3 direction)
             {
-                float slope = Mathf.Clamp01((-pivot.z - .006f)/front);
-                axis = Vector3.ProjectOnPlane(axis, Up).normalized * Mathf.Sqrt(1 - slope * slope) - Up * slope;
+                PolePose pose = new(position, direction, slide);
+                FitArms(ref pose, span);
+                if (!space.Fit(pose.pivot, pose.axis, length, grip, ref pose.front)) return;
+                float slip = pose.front - slide;
+                float cost = (pose.pivot - pivot).sqrMagnitude * 3 + (pose.axis - axis).sqrMagnitude
+                    + slip * slip * 2 + pose.Difference(best) * .14f;
+                if (cost >= least) return;
+                least = cost;
+                result = pose;
             }
-            Vector3 centre = pivot + axis * (front - length * .5f);
-            Staff.SetPositionAndRotation(centre, Quaternion.FromToRotation(Vector3.right, axis));
-            Quaternion grip = Quaternion.Slerp(Quaternion.identity,
-                Quaternion.FromToRotation(Up, -axis), reach) * basis;
-            rightArm.Solve(Vector3.Lerp(RestHand(1), pivot - span * axis, reach), Right * .85f - Forward * .66f - Up, basis);
-            leftArm.Solve(Vector3.Lerp(RestHand(-1), pivot + span * axis, reach), -Right * .85f - Forward * .66f - Up, basis);
-            leftArm.End.rotation = rightArm.End.rotation = grip;
+
+            Move(pivot, axis);
+            if (least > .005f)
+            {
+                Move(Vector3.Lerp(pivot, best.pivot, .33f), axis);
+                Move(pivot, Vector3.Slerp(lastPose.axis, axis, .5f));
+                Move(pivot, Vector3.RotateTowards(lastPose.axis, -Up, maxTurn, 0));
+                Move(pivot, Vector3.RotateTowards(axis, -Up, maxTurn * .5f, 0));
+                Move(best.pivot, axis);
+                if (float.IsPositiveInfinity(least))
+                {
+                    // Tuck the hands in while the far end clears the corner.
+                    Vector3 raised = Vector3.RotateTowards(lastPose.axis, -Up, maxTurn, 0);
+                    Move(lastPose.pivot, axis);
+                    Move(lastPose.pivot, raised);
+                    Move(best.pivot, raised);
+                    Move(Vector3.Lerp(pivot, root.position + Up, .4f), raised);
+                    Move(pivot, Quaternion.AngleAxis(maxTurn * Mathf.Rad2Deg, Up) * lastPose.axis);
+                    Move(pivot, Quaternion.AngleAxis(-maxTurn * Mathf.Rad2Deg, Up) * lastPose.axis);
+                    // Let the shoulders turn around a fixed grip for a beat.
+                    // Recheck even the old shaft as the gate may have closed.
+                    if (float.IsPositiveInfinity(least))
+                        Move(lastPose.pivot, lastPose.axis);
+                }
+            }
+            return result;
         }
 
         private sealed class Limb

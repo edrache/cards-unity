@@ -3944,6 +3944,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.Delver3D
   model: {fileID: -8679921383154817045, guid: 6f6f290cb73d749c6ba9a42d57c6608c, type: 3}
   flame: {fileID: 670459077}
+  motion:
+    pace: 0.38
+    caution: 0.82
+    lean: 0.74
+    weightShift: 0.92
+    footLift: 0.78
+    lookAround: 0.85
+    idleSway: 0.88
+    idleTempo: 0.92
   carriedPole: {fileID: 856345322}
   profile: {fileID: 11400000, guid: 9b50c1e5f26e94a3f931367e24817cda, type: 2}
 --- !u!1 &1611196365

@@ -24,6 +24,7 @@ namespace OsrDungeon
         private const float MinFootstepSpeed = 0.3f;
 
         private Rigidbody2D body;
+        private Delver3D traveller;
         private Vector3 torsoRest;
         private Vector3 torsoScale;
         private Vector3 headRest;
@@ -62,6 +63,7 @@ namespace OsrDungeon
             if (leftHand != null)
                 leftHandRest = leftHand.localPosition;
 
+            TryGetComponent(out traveller);
             TryGetComponent(out hold);
             TryGetComponent(out hands);
             if (profile.Limbs?.sleeve != null)
@@ -127,7 +129,8 @@ namespace OsrDungeon
             // One full cycle is two steps.
             int stepBefore = Mathf.FloorToInt(phase / Mathf.PI);
             phase = Mathf.Repeat(phase + (speed / profile.StepLength) * Mathf.PI * dt, Mathf.PI * 2f);
-            if (Mathf.FloorToInt(phase / Mathf.PI) != stepBefore && speed > MinFootstepSpeed)
+            if ((!traveller || !traveller.isActiveAndEnabled)
+                && Mathf.FloorToInt(phase / Mathf.PI) != stepBefore && speed > MinFootstepSpeed)
                 PlayFootstep();
 
             float step = Mathf.Sin(phase);
@@ -211,7 +214,7 @@ namespace OsrDungeon
             return shoulders * position + new Vector3(torsoOffset.x, torsoOffset.y + swing, 0f);
         }
 
-        private void PlayFootstep()
+        internal void PlayFootstep(float volume = 1)
         {
             AudioClip[] clips = profile.Footsteps;
             if (clips == null || clips.Length == 0)
@@ -225,7 +228,7 @@ namespace OsrDungeon
             nextFootstep = (nextFootstep + 1) % FootstepVoices;
             float pitchVariation = profile.FootstepPitchVariation;
             source.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
-            source.volume = profile.FootstepVolume * (1f - Random.Range(0f, profile.FootstepVolumeVariation));
+            source.volume = volume * profile.FootstepVolume * (1f - Random.Range(0f, profile.FootstepVolumeVariation));
             source.outputAudioMixerGroup = profile.FootstepMixerGroup;
             source.clip = clip;
             source.Play();

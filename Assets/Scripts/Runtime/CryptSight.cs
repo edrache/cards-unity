@@ -13,6 +13,8 @@ namespace OsrDungeon
         private readonly List<Collider2D> gates = new();
         private readonly int wallCount;
 
+        public System.ReadOnlySpan<Vector4> Walls => new(rects, 0, wallCount);
+
         public CryptSight(Tilemap walls)
         {
             // Merge adjacent cells once so the shader tests long stretches of rock in one step.
