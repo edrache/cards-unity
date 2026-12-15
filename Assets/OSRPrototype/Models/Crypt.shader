@@ -28,11 +28,11 @@ Shader "OSR/Catacomb"
         float _CarriedFlame;
         float4 _CryptFocus; // XYZ is the player pivot. W advances only with travel and orbit.
 
-        float BrokenEdge(float2 coord)
+        float BrokenEdge(float2 coord, float phase)
         {
-            float2 uv = coord * .19 + _CryptFocus.w;
+            float2 uv = coord * .19 + phase;
             float broad = SAMPLE_TEXTURE2D_LOD(_Mineral, sampler_Mineral, uv, 3).a;
-            float chips = SAMPLE_TEXTURE2D_LOD(_Mineral, sampler_Mineral, coord * .64 - _CryptFocus.w, 2).a;
+            float chips = SAMPLE_TEXTURE2D_LOD(_Mineral, sampler_Mineral, coord * .64 - phase, 2).a;
             return clamp((broad - .5) * 1.35 + (chips - .5) * .68, -1, 1);
         }
 
@@ -69,7 +69,7 @@ Shader "OSR/Catacomb"
                 // Open a wider view on the perimeter. Preserve side walls beside doors.
                 float2 edge = min(anchor - _BoardEdges.xy, _BoardEdges.zw - anchor);
                 float inside = smoothstep(.46, 1.64, min(edge.x, edge.y));
-                float roughness = BrokenEdge(anchor);
+                float roughness = BrokenEdge(anchor, _CryptFocus.w);
                 float width = lerp(2.42, .78, inside) + roughness * .27;
                 front += roughness * .19;
                 float opening = (1 - smoothstep(width, width + 1.48, side))
@@ -86,11 +86,15 @@ Shader "OSR/Catacomb"
             return o;
         }
 
-        // Clip the segment from the delver to this fragment against opaque XY
-        // footprints. Height and orbit never let the viewer peek over a wall.
-        bool HasSight(float2 delta)
+        // A negative margin is fully occluded. A near miss fades towards the
+        // tangent from the delver to the corner, only on the visible side.
+        float SightMargin(float2 delta, bool feather)
         {
-            float2 inv = rcp(lerp(float2(1e-6,1e-6), delta, step(1e-6, abs(delta))));
+            float2 ray = lerp(float2(1e-6,1e-6), delta, step(1e-6, abs(delta)));
+            float2 inv = rcp(ray);
+            float distanceToPixel = length(ray);
+            float2 direction = ray / distanceToPixel;
+            float margin = 1;
             [loop] for (int k = 0; k < _SightCount; k++)
             {
                 float4 box = _SightRects[k];
@@ -100,39 +104,66 @@ Shader "OSR/Catacomb"
                 float2 leave = max(a,b);
                 float first = max(entry.x, entry.y);
                 float last = min(leave.x, leave.y);
-                if (last < max(first, 0) || first >= 1) continue;
+                if (last < first)
+                {
+                    if (!feather) continue;
+                    // The missed corner combines the later entry and earlier exit.
+                    float2 corner = ray * (entry.x > entry.y ? float2(first,last) : float2(last,first));
+                    float along = dot(corner, direction);
+                    float past = distanceToPixel - along;
+                    if (along <= 0 || past <= 0) continue;
+
+                    // Project the gap onto the surface and widen the fade in world units.
+                    float gap = abs(dot(corner, float2(-direction.y, direction.x)));
+                    float width = min(.95, .30 + past * .22) * smoothstep(0, .35, past);
+                    margin = min(margin, gap * distanceToPixel / max(.0001, along * width));
+                    continue;
+                }
+                if (last < 0 || first >= 1) continue;
 
                 // Allow the near rock face and recessed niches inside their own
                 // wall cell. Never extend this allowance to the floor or props.
                 float penetration = (1 - first) * abs(entry.x > entry.y ? delta.x : delta.y);
                 if (_Lower > 0 && last >= 1 && penetration < .28) continue;
-                return false;
+                return -1;
             }
-            return true;
+            return margin;
+        }
+
+        float SightFade(float3 world, float margin)
+        {
+            if (margin >= 1) return 1;
+            // Keep the edge fixed to the stone through camera turns.
+            float2 uv = world.xy + world.z * float2(.43, .73);
+            float variation = .38 * BrokenEdge(uv, 0);
+            float edge = smoothstep(.075, .94, margin + variation * (4 * margin * (1 - margin)));
+            return edge * edge;
         }
 
         // A final view-space capsule handles door lintels, corners and projecting ledges.
         // All distances are in world units, independent of resolution and zoom.
-        void ClearSight(Pixel i)
+        float ClearSight(Pixel i, bool feather)
         {
             if (_Lower > 0) clip(.19 - i.world.z);
             float3 delta = i.world - _CryptFocus.xyz;
             // Hidden props must not leave a silhouette. The rock shell itself
             // stays solid in depth, including the back of a wall facing the camera.
-            if (_Lower == 0 && !HasSight(delta.xy)) clip(-1);
-            if (_Scenery < .5 || (_Lower == 0 && i.world.z >= -.012)) return;
+            float margin = (feather || _Lower == 0) ? SightMargin(delta.xy, feather) : 1;
+            if (_Lower == 0) clip(margin);
+            if (_Scenery < .5 || (_Lower == 0 && i.world.z >= -.012)) return margin;
             float3 eye = mul((float3x3)UNITY_MATRIX_V, delta);
             // Project the head and feet separately. A wall alongside the player can
             // intersect a shoulder even when its pivot is behind the foot position.
             float3 head = mul((float3x3)UNITY_MATRIX_V, float3(0,0,-.87));
             float3 axis = head * saturate(dot(eye.xy, head.xy) / max(.001, dot(head.xy,head.xy)));
-            if (eye.z < axis.z - .43) return;
+            if (eye.z < axis.z - .43) return margin;
             float d = length(eye.xy - axis.xy);
             // Distort only the outer edge, leaving a guaranteed clear core.
-            if (d > .70) return;
-            float radius = .50 + .13 * clamp(BrokenEdge(eye.xy * 2.4) * 1.6, -1, 1);
+            if (d > .70) return margin;
+            float radius = .50 + .13 * clamp(BrokenEdge(eye.xy * 2.4, _CryptFocus.w) * 1.6, -1, 1);
             float grain = frac(52.982 * frac(dot(floor(i.clipPos.xy),float2(.06711, .005837))));
             clip(d - radius - grain * .055);
+            return margin;
         }
         ENDHLSL
 
@@ -153,8 +184,8 @@ Shader "OSR/Catacomb"
 
             half4 Shade(Pixel i) : SV_Target
             {
-                ClearSight(i);
-                if (_Lower > 0 && !HasSight(i.world.xy - _CryptFocus.xy)) return half4(0,0,0,1);
+                float margin = ClearSight(i, true);
+                if (margin <= 0) return half4(0,0,0,1);
                 float3 n = normalize(i.normal);
                 float3 w = pow(abs(n), 5);
                 w /= max(.001, w.x+w.y+w.z);
@@ -228,7 +259,7 @@ Shader "OSR/Catacomb"
                 }
                 lit *= smoothstep(.00035, .005, Max3(lit.r, lit.g, lit.b));
                 lit *= 1 - .59 * smoothstep(2.45,5.25,length(i.world.xy-_CryptFocus.xy));
-                return half4(lit,1);
+                return half4(lit * SightFade(i.world, margin),1);
             }
             ENDHLSL
         }
@@ -240,7 +271,7 @@ Shader "OSR/Catacomb"
             #pragma target 3.5
             #pragma vertex StoneVertex
             #pragma fragment Normals
-            half4 Normals(Pixel i) : SV_Target { ClearSight(i); return half4(normalize(i.normal),0); }
+            half4 Normals(Pixel i) : SV_Target { ClearSight(i, false); return half4(normalize(i.normal),0); }
             ENDHLSL
         }
         Pass
@@ -252,7 +283,7 @@ Shader "OSR/Catacomb"
             #pragma target 3.5
             #pragma vertex StoneVertex
             #pragma fragment Depth
-            half4 Depth(Pixel i) : SV_Target { ClearSight(i); return 0; }
+            half4 Depth(Pixel i) : SV_Target { ClearSight(i, false); return 0; }
             ENDHLSL
         }
         Pass
