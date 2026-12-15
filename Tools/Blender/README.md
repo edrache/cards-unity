@@ -25,6 +25,14 @@ The following command regenerates the source, both FBX files and two packed line
 
 ## Visibility
 
+The prototype uses 360-degree sight from the delver on the XY board. A surface needs both light and a clear line from the delver. The lantern can be dropped or thrown without moving the viewpoint. Candle pools and skylights remain visible after burnout only where the delver has sight. With no light the room and the traveller disappear into black.
+
+`CryptSight` merges adjacent wall cells into axis-aligned rectangles at scene start and publishes active doors and the dropped grate each frame. `Crypt.shader` checks the sightline against those footprints before shading. The visual cutaway below never changes them. The 32 rectangle slots cover this scene's 13 static rectangles and two movable barriers. Keep the shader and C# capacities in sync if enlarging the map.
+
+To check occlusion, stand west of the door with a lit object in the next room. Rotate the camera, then open and close the door. The object should appear only through the open passage. A lit object around the corner should stay hidden. Repeat at the grate before and after the plate is triggered.
+
+### Camera cutaway
+
 Dungeon3D sends the delver position to Crypt.shader after movement. The shader lowers vertices along the line of sight, leaving a continuous rim above the flagstones. The crest is centred at 3.74 m in Blender. Adjust the height in StoneVertex if you change the last profile row. A second mask removes fragments in front of the projected body, including overhanging doorways. Color, depth and normals share both operations. Collision and the shadow caster keep the original geometry. Traveller.mat excludes the player and carried items from the mask.
 
 The cutaway samples the mineral map at two scales. Distance travelled and camera rotation advance its texture coordinates. Both the rock profile and the edge around the projected silhouette vary between approaches and settle when movement stops.

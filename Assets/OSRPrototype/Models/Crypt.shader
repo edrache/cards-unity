@@ -23,6 +23,9 @@ Shader "OSR/Catacomb"
             float4 _BoardEdges;
             float _Glow, _Scenery, _Lower;
         CBUFFER_END
+        float4 _SightRects[32];
+        int _SightCount;
+        float _CarriedFlame;
         float4 _CryptFocus; // XYZ is the player pivot. W advances only with travel and orbit.
 
         float BrokenEdge(float2 coord)
@@ -83,13 +86,41 @@ Shader "OSR/Catacomb"
             return o;
         }
 
+        // Clip the segment from the delver to this fragment against opaque XY
+        // footprints. Height and orbit never let the viewer peek over a wall.
+        bool HasSight(float2 delta)
+        {
+            float2 inv = rcp(lerp(float2(1e-6,1e-6), delta, step(1e-6, abs(delta))));
+            [loop] for (int k = 0; k < _SightCount; k++)
+            {
+                float4 box = _SightRects[k];
+                float2 a = (box.xy - _CryptFocus.xy) * inv;
+                float2 b = (box.zw - _CryptFocus.xy) * inv;
+                float2 entry = min(a,b);
+                float2 leave = max(a,b);
+                float first = max(entry.x, entry.y);
+                float last = min(leave.x, leave.y);
+                if (last < max(first, 0) || first >= 1) continue;
+
+                // Allow the near rock face and recessed niches inside their own
+                // wall cell. Never extend this allowance to the floor or props.
+                float penetration = (1 - first) * abs(entry.x > entry.y ? delta.x : delta.y);
+                if (_Lower > 0 && last >= 1 && penetration < .28) continue;
+                return false;
+            }
+            return true;
+        }
+
         // A final view-space capsule handles door lintels, corners and projecting ledges.
         // All distances are in world units, independent of resolution and zoom.
         void ClearSight(Pixel i)
         {
             if (_Lower > 0) clip(.19 - i.world.z);
-            if (_Scenery < .5 || (_Lower == 0 && i.world.z >= -.012)) return;
             float3 delta = i.world - _CryptFocus.xyz;
+            // Hidden props must not leave a silhouette. The rock shell itself
+            // stays solid in depth, including the back of a wall facing the camera.
+            if (_Lower == 0 && !HasSight(delta.xy)) clip(-1);
+            if (_Scenery < .5 || (_Lower == 0 && i.world.z >= -.012)) return;
             float3 eye = mul((float3x3)UNITY_MATRIX_V, delta);
             // Project the head and feet separately. A wall alongside the player can
             // intersect a shoulder even when its pivot is behind the foot position.
@@ -113,7 +144,6 @@ Shader "OSR/Catacomb"
             #pragma target 3.5
             #pragma vertex StoneVertex
             #pragma fragment Shade
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -124,6 +154,7 @@ Shader "OSR/Catacomb"
             half4 Shade(Pixel i) : SV_Target
             {
                 ClearSight(i);
+                if (_Lower > 0 && !HasSight(i.world.xy - _CryptFocus.xy)) return half4(0,0,0,1);
                 float3 n = normalize(i.normal);
                 float3 w = pow(abs(n), 5);
                 w /= max(.001, w.x+w.y+w.z);
@@ -166,8 +197,6 @@ Shader "OSR/Catacomb"
                 inputData.positionCS = i.clipPos;
                 inputData.normalWS = normalize(n + bump * scale * 1.45);
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.world);
-                inputData.shadowCoord = TransformWorldToShadowCoord(i.world);
-                inputData.bakedGI = SampleSH(inputData.normalWS);
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.clipPos);
                 inputData.shadowMask = 1;
                 SurfaceData surface = (SurfaceData)0;
@@ -176,13 +205,28 @@ Shader "OSR/Catacomb"
                 surface.occlusion = 1;
                 surface.smoothness = .17 + grit.r*.27;
                 surface.emission = float3(9,3.8,.72) * (1-i.color.a) * _Glow;
-                half3 lit = UniversalFragmentPBR(inputData,surface).rgb;
-                // Cold skylight grazes the high ledges above the warmer play area.
-                float mist = smoothstep(.63,3.25,-i.world.z);
-                lit += mist * (.21+.79*saturate(-n.z)) * (.3+grit.r) * float3(.057,.086,.093);
+                // Only local lights can reveal the room. Keep some diffuse colour
+                // on grazing facets, with the same range and shadow cutoff as direct light.
+                BRDFData brdf;
+                InitializeBRDFData(surface, brdf);
+                AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData, surface);
+                half3 lit = surface.emission;
+                uint count = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(count)
+                    Light source = GetAdditionalLight(lightIndex, inputData, inputData.shadowMask, ao);
+                    lit += LightingPhysicallyBased(brdf, source, inputData.normalWS, inputData.viewDirectionWS);
+                    half grazing = 1 - saturate(dot(inputData.normalWS, source.direction));
+                    lit += brdf.diffuse * source.color * (.061 * grazing * source.shadowAttenuation
+                        * min(1.5, source.distanceAttenuation));
+                LIGHT_LOOP_END
+                // Approximate warm bounce on the carrier's shadowed side only.
+                // Dropping the lamp leaves the traveller subject to the same shadows as the room.
                 if (_Scenery < .5)
-                    lit += albedo * half3(.43,.34,.23) * (.44 + .56*saturate(-n.z));
-                lit += .011 * _Scenery * min(1, max(0, -i.world.z)) * float3(.55,.69,.76);
+                {
+                    float proximity = 1 - smoothstep(.34, .57, length(i.world.xy - _CryptFocus.xy));
+                    lit += albedo * half3(.15,.108,.068) * (_CarriedFlame * proximity) * (.55 + .45*saturate(-n.z));
+                }
+                lit *= smoothstep(.00035, .005, Max3(lit.r, lit.g, lit.b));
                 lit *= 1 - .59 * smoothstep(2.45,5.25,length(i.world.xy-_CryptFocus.xy));
                 return half4(lit,1);
             }

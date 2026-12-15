@@ -161,6 +161,8 @@ namespace OsrDungeon
 
                 Vector2 nearest = door.Doorway.ClosestPoint(body.position);
                 inReach = aim.CanReach(nearest, door.InteractionRange, door.Target);
+                if (!inReach && aim.Orbit != null && !aim.HasClearPath(nearest, door.Target))
+                    continue;
                 return door;
             }
 

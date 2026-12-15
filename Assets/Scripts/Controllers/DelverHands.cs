@@ -208,14 +208,16 @@ namespace OsrDungeon
             if (!HoldsPole && loosePole.activeInHierarchy && poleOnFloor.bounds.Contains(new Vector3(pointer.x, pointer.y, poleOnFloor.bounds.center.z)))
             {
                 bool reach = CanPickUpPole();
-                reticle.Offer(reach ? $"{pointerInteract}  Pick up the pole" : "Ten-foot pole\nToo far to reach",
-                    reach, PointerReticle.PriorityTarget);
+                if (reach || aim.Orbit == null || aim.HasClearPath(loosePole.transform.position))
+                    reticle.Offer(reach ? $"{pointerInteract}  Pick up the pole" : "Ten-foot pole\nToo far to reach",
+                        reach, PointerReticle.PriorityTarget);
             }
             else if (!HoldsLantern && !LanternInFlight && ((Vector2)lantern.position - pointer).sqrMagnitude < 0.3f * 0.3f)
             {
                 bool reach = aim.CanReach(lantern.position, profile.PickupRange);
-                reticle.Offer(reach ? $"{pointerLantern}  Pick up the lantern" : "Lantern\nToo far to reach",
-                    reach, PointerReticle.PriorityTarget);
+                if (reach || aim.Orbit == null || aim.HasClearPath(lantern.position))
+                    reticle.Offer(reach ? $"{pointerLantern}  Pick up the lantern" : "Lantern\nToo far to reach",
+                        reach, PointerReticle.PriorityTarget);
             }
 
             foreach (Tripwire tripwire in tripwires)

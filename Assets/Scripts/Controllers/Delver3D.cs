@@ -23,6 +23,7 @@ namespace OsrDungeon
         private Light glow;
         private Renderer lampGlass;
         private static readonly int Lantern = Shader.PropertyToID("_CryptLantern");
+        private static readonly int CarriedFlame = Shader.PropertyToID("_CarriedFlame");
         private bool walking;
 
         private void Start()
@@ -114,6 +115,7 @@ namespace OsrDungeon
             }
             Vector3 wick = lamp.position + Vector3.back * .125f;
             Shader.SetGlobalVector(Lantern, new Vector4(wick.x, wick.y, wick.z, glow.enabled ? flame.intensity : 0));
+            Shader.SetGlobalFloat(CarriedFlame, glow.enabled && hands.HoldsLantern ? flame.intensity : 0f);
             glow.range = flame.pointLightOuterRadius;
             glow.intensity = flame.intensity * 1.5f;
         }

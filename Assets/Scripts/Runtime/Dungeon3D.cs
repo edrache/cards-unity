@@ -27,6 +27,7 @@ namespace OsrDungeon
         private static readonly int Focus = Shader.PropertyToID("_CryptFocus");
         private Vector3 previousPosition, previousRight;
         private float cutawayPhase;
+        private CryptSight sight;
         private Renderer plateModel;
         private PressurePlateTrap.TrapState lastState;
         private MaterialPropertyBlock tint;
@@ -44,17 +45,10 @@ namespace OsrDungeon
             delver.GetComponent<DelverAim>().Orbit = follow;
             previousPosition = delver.position;
             previousRight = view.transform.right;
-            view.backgroundColor = new Color(.035f, .04f, .065f);
+            view.backgroundColor = Color.black;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.27f, .28f, .28f);
+            RenderSettings.ambientLight = Color.black;
             RenderSettings.reflectionIntensity = 0f;
-            var fill = new GameObject("Cool fill").AddComponent<Light>();
-            fill.transform.SetParent(transform, false);
-            fill.type = LightType.Directional;
-            fill.transform.rotation = Quaternion.LookRotation(new Vector3(.21f, -.34f, 1));
-            fill.intensity = .22f;
-            fill.color = new Color(.59f, .82f, .91f);
-            fill.shadows = LightShadows.Soft;
 
             floor.GetComponent<DungeonDressing>().enabled = false;
             walls.GetComponent<WallVisibility>().enabled = false;
@@ -68,6 +62,8 @@ namespace OsrDungeon
                 if (!sprite.transform.IsChildOf(feedback.transform))
                     sprite.forceRenderingOff = true;
 
+            sight = new CryptSight(walls);
+            sight.AddGate(grate.GetComponent<Collider2D>());
             BuildTiles();
             DressCrypt();
             foreach (var door in FindObjectsByType<Door>(FindObjectsSortMode.None))
@@ -76,6 +72,7 @@ namespace OsrDungeon
                     continue;
                 foreach (var sprite in door.GetComponentsInChildren<SpriteRenderer>(true))
                     sprite.forceRenderingOff = true;
+                sight.AddGate(door.Target);
                 float width = door.Doorway.size.x / 1.5f;
                 Place("Frame", door.transform).localScale = new Vector3(width, 1, 1);
                 Place("Door", door.Target.transform).localScale = new Vector3(width, 1, 1);
@@ -146,7 +143,10 @@ namespace OsrDungeon
             void Candles(float x, float y)
             {
                 Prop("Candles", x, y);
-                AddLight("Votive", x, y, .26f, 1.42f, .58f, new Color(1f, .59f, .27f));
+                // A wide pool below each flame needs one shadow map instead of six.
+                var candle = AddSpot("Votive", x, y, .43f, 1.42f, .84f, new Color(1f, .59f, .27f));
+                candle.spotAngle = 154f;
+                candle.innerSpotAngle = 104f;
             }
 
             Prop("Barrel0", -2.72f, -.315f, 33);
@@ -185,15 +185,11 @@ namespace OsrDungeon
             {
                 // One shadow projection per skylight keeps the lantern shadows sharp.
                 const float height = 3.5f;
-                var light = AddLight("Fissure", shaft.x + height * .10f, shaft.y + height * .18f,
+                var light = AddSpot("Fissure", shaft.x + height * .10f, shaft.y + height * .18f,
                     height, 5.3f, 31f * shaft.w, ice);
-                light.type = LightType.Spot;
                 light.transform.rotation = Quaternion.LookRotation(new Vector3(-.10f, -.18f, 1f));
                 light.spotAngle = 78f;
                 light.innerSpotAngle = 29f;
-                light.shadows = LightShadows.Soft;
-                light.shadowBias = .035f;
-                light.shadowNormalBias = .12f;
             }
             SetAtmosphere(shafts);
         }
@@ -216,10 +212,6 @@ namespace OsrDungeon
             var volume = air.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.priority = 10;
-            var bloom = volume.profile.Add<Bloom>();
-            bloom.threshold.Override(.69f);
-            bloom.intensity.Override(.54f);
-            bloom.scatter.Override(.73f);
             var vignette = volume.profile.Add<Vignette>();
             vignette.intensity.Override(.33f);
             vignette.smoothness.Override(.53f);
@@ -229,12 +221,16 @@ namespace OsrDungeon
             grain.response.Override(.5f);
         }
 
-        private Light AddLight(string label, float x, float y, float height, float range, float intensity, Color color)
+        private Light AddSpot(string label, float x, float y, float height, float range, float intensity, Color color)
         {
             var light = new GameObject(label).AddComponent<Light>();
             light.transform.SetParent(transform, false);
             light.transform.position = new Vector3(x, y, -height);
-            light.type = LightType.Point;
+            light.type = LightType.Spot;
+            light.shadows = LightShadows.Soft;
+            light.shadowNearPlane = .05f;
+            light.shadowBias = .035f;
+            light.shadowNormalBias = .12f;
             light.color = color;
             light.range = range;
             light.intensity = intensity;
@@ -252,6 +248,7 @@ namespace OsrDungeon
                 cutawayPhase = Mathf.Repeat(cutawayPhase + distance * .053f + turn * .105f, 1f);
             focus.w = cutawayPhase;
             Shader.SetGlobalVector(Focus, focus);
+            sight.Publish();
             previousPosition = delver.position;
             previousRight = view.transform.right;
             if (plate.State == lastState)

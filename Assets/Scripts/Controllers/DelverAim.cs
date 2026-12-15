@@ -178,9 +178,11 @@ namespace OsrDungeon
 
         public bool CanReach(Vector2 point, float range, Collider2D target = null)
         {
-            if ((point - body.position).sqrMagnitude > range * range)
-                return false;
+            return (point - body.position).sqrMagnitude <= range * range && HasClearPath(point, target);
+        }
 
+        internal bool HasClearPath(Vector2 point, Collider2D target = null)
+        {
             FindSolidHits(point);
             foreach (RaycastHit2D hit in reachHits)
             {

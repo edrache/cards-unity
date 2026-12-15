@@ -57,6 +57,10 @@ Shader "OSR/Catacomb air"
             half4 Air(float4 position : SV_Position) : SV_Target
             {
                 float2 uv = GetNormalizedScreenSpaceUV(position);
+                // Never let haze, dust or foreground blur redraw an unlit surface.
+                half3 scene = SampleSceneColor(uv);
+                half visibility = smoothstep(.001, .035, Max3(scene.r, scene.g, scene.b));
+                if (visibility <= 0) return 0;
                 float depth = SampleSceneDepth(uv);
                 #if !UNITY_REVERSED_Z
                     depth = lerp(UNITY_NEAR_CLIP_VALUE, 1, depth);
@@ -88,7 +92,7 @@ Shader "OSR/Catacomb air"
                 float3 lamp = mul((float3x3)UNITY_MATRIX_V,world-_CryptLantern.xyz);
                 float halo = exp2(-dot(lamp.xy,lamp.xy)*56) * (1-smoothstep(.04,.16,lamp.z));
                 light += half3(1,.41,.075) * halo * _CryptLantern.w * .24;
-                return half4(light + soft*blur*(1-haze), blur+(1-blur)*haze);
+                return half4(light + soft*blur*(1-haze), blur+(1-blur)*haze) * visibility;
             }
             ENDHLSL
         }
