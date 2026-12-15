@@ -53,6 +53,10 @@ namespace OsrDungeon
         private string urgentHint = string.Empty;
         private Coroutine flight;
 
+        internal Transform LoosePole => loosePole.transform;
+        internal event System.Action PolePickedUp;
+        internal event System.Action<Vector2> PoleProbed;
+
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
         public bool LanternInFlight { get; private set; }
@@ -216,7 +220,7 @@ namespace OsrDungeon
             {
                 bool reach = aim.CanReach(lantern.position, profile.PickupRange);
                 if (reach || aim.Orbit == null || aim.HasClearPath(lantern.position))
-                    reticle.Offer(reach ? $"{pointerLantern}  Pick up the lantern" : "Lantern\nToo far to reach",
+                    reticle.Offer(reach ? $"{pointerLantern}  Pick up the {hud.LightNoun}" : $"{hud.LightName}\nToo far to reach",
                         reach, PointerReticle.PriorityTarget);
             }
 
@@ -227,7 +231,7 @@ namespace OsrDungeon
             }
 
             if (HoldsLantern)
-                reticle.Offer($"{pointerThrow}  Throw the lantern", true, PointerReticle.PriorityAmbient);
+                reticle.Offer($"{pointerThrow}  Throw the {hud.LightNoun}", true, PointerReticle.PriorityAmbient);
 
             if (HoldsPole)
                 reticle.Offer($"{(HoldsLantern ? keyProbe : pointerProbe)}  Probe with the pole", true, PointerReticle.PriorityAmbient);
@@ -245,6 +249,7 @@ namespace OsrDungeon
             HoldsPole = true;
             loosePole.SetActive(false);
             carriedPole.SetActive(true);
+            PolePickedUp?.Invoke();
             ShowFeedback("Pole equipped in right hand.");
             if (jammedIn != null)
             {
@@ -284,7 +289,7 @@ namespace OsrDungeon
             }
             else
             {
-                ShowFeedback("Return to the lantern to pick it up.");
+                ShowFeedback($"Return to the {hud.LightNoun} to pick it up.");
             }
         }
 
@@ -429,6 +434,7 @@ namespace OsrDungeon
                 return;
 
             DelverAim.PoleContact hit = aim.GetPoleContact(requestedPoint, PoleRange);
+            PoleProbed?.Invoke(hit.Point);
             aim.Reach(0.29f);
             if (!hit.HitSolid && TryCutTripwire(hit))
                 return;
@@ -527,7 +533,7 @@ namespace OsrDungeon
                 return $"{interactBinding}   Pick up the pole";
 
             if (!PlateActive)
-                return !HoldsLantern && aim.CanReach(lantern.position, profile.PickupRange) ? $"{lanternBinding}   Pick up the lantern" : string.Empty;
+                return !HoldsLantern && aim.CanReach(lantern.position, profile.PickupRange) ? $"{lanternBinding}   Pick up the {hud.LightNoun}" : string.Empty;
 
             if (trap.State == PressurePlateTrap.TrapState.Sprung && trap.IsWithinProbeRange(body.position))
                 return "The plate dropped a grate. Take the passage to the south.";
@@ -537,7 +543,7 @@ namespace OsrDungeon
                 return $"Aim at the plate and use LMB / {probeBinding}";
 
             if (!HoldsLantern && aim.CanReach(lantern.position, profile.PickupRange))
-                return $"{lanternBinding}   Pick up the lantern";
+                return $"{lanternBinding}   Pick up the {hud.LightNoun}";
 
             return string.Empty;
         }

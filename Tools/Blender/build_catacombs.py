@@ -3,6 +3,7 @@ import math
 import os
 import random
 import re
+import sys
 
 import bpy
 import bmesh
@@ -79,7 +80,9 @@ def mineral():
     save_map('Schist',np.stack([crack,lip,face,flake],axis=-1))
 
 
-mineral()
+delver_only = "--delver-only" in sys.argv
+if not delver_only:
+    mineral()
 
 # All pieces share a palette painted on the mesh. Alpha marks luminous surfaces.
 mat = bpy.data.materials.new('Crypt')
@@ -428,83 +431,274 @@ for x,y,h in [(-.065,.024,.219),(.015,-.026,.108),(.063,.032,.151)]:
     tube('aa9576',(x,y,.009),.045,.017,9)
     rings(fire,(x,y,h),[(0,.009,.009),(.029,.017,.017),(.082,.002,.003,.008,.001)],7)
 module('Candles')
-export(False)
+if not delver_only:
+    export(False)
 
+# The candle bearer. Model in metres, with -Y forward and Z up. The FBX
+# importer reflects X. All joints start with identity local rotations.
 collection('Delver')
+random.seed(9513)
 root=finish('Traveller')
-body=finish('Body',(0,0,.37),root)
-legs=finish('Stride',(0,0,.36),root)
-cloth,skin,hair='6c8077','c78b61','35251e'
-rings(cloth,(0,0,0),[(-.052,.137,.094),(.043,.112,.081),(.189,.15,.097),(.219,.116,.061)],12)
-tube(skin,(0,0,.233),.05,.081)
-rings(leather,(0,0,0),[(.003,.133,.093),(.049,.129,.091)],12)
-block(brass,(0,-.093,.027),(.053,.016,.041),.004)
-rings('a84423',(0,0,.208),[(-.016,.134,.098),(.013,.146,.102),(.041,.093,.076)],11,(0,7,0),.08)
-for x in [-1,1]:
-    block('6a4328',(x*.09,-.077,.129),(.032,.025,.19),.006,(0,x*8,0))
-    block(brass,(x*.091,-.093,.117),(.035,.008,.02),.003)
-    block('825331',(x*.129,.004,.007),(.057,.12,.083),.011)
-block('794527',(0,.129,.107),(.271,.15,.24),.03)
-block('96643b',(0,.207,.158),(.257,.034,.084),.015)
-block('5e371f',(0,.212,.074),(.116,.037,.075),.011)
-tube('b99a6e',(0,.141,.256),.057,.325,14,(0,90,0))
-for d in [-1,1]:
-    tube('725239',(.162*d,.141,.256),.042,.006,14,(0,90,0))
-    tube('aa8358',(.165*d,.141,.256),.027,.007,14,(0,90,0))
-    tube(leather,(.092*d,.141,.256),.061,.026,14,(0,90,0))
-    block(leather,(.088*d,.227,.124),(.025,.013,.191),.004)
-    block(brass,(.088*d,.237,.119),(.031,.01,.024),.003)
-finish('Coat',parent=body)
-oval(skin,(0,-.007,.028),.081,.084,.103)
-oval(hair,(0,.007,.072),.088,.096,.078)
+body=finish('Body',(0,0,.45),root)
+wool,linen,canvas,hem='53504b','ada18d','948167','c6b498'
+hide,strap,edge,iron,pewter='74452f','51372b','a87149','494441','94836e'
+skin,blush,hair,beard='c58b65','ae6749','352825','78503b'
+gold,thread='c29760','d2b988'
+
+def loop(c,p,rx,ry,thickness,rot=(0,0,0),n=20):
+    points=[]
+    for i in range(n):
+        t=i*2*pi/n
+        for j in range(6):
+            a=j*pi/3
+            points.append(((rx+thickness*cos(a))*cos(t),(ry+thickness*cos(a))*sin(t),thickness*sin(a)))
+    polys=[(i*6+j,i*6+(j+1)%6,((i+1)%n)*6+(j+1)%6,((i+1)%n)*6+j) for i in range(n) for j in range(6)]
+    part(points,[tuple(reversed(f)) for f in polys],c,p,rot)
+
+def buckle(x,y,z,w=.034,h=.027):
+    for d in (-1,1):
+        block(gold,(x+d*w*.5,y,z),(.004,.006,h),.001)
+        block(gold,(x,y,z+d*h*.5),(w,.006,.004),.001)
+    rod(gold,(x,y,z),(x+w*.57,y,z),.0025)
+
+def pouch(p,w,h,c,side=1):
+    x,y,z=p
+    block(c,p,(w,.055,h),.012,wear=.27)
+    block(edge,(x,y+side*.026,z+h*.22),(w*1.03,.018,h*.52),.009,(0,3,0),.2)
+    block(strap,(x,y+side*.035,z),(.018,.012,h*.75),.003)
+    buckle(x,y+side*.044,z,.022,.017)
+
+def rag(c,levels,fray,opening=0,n=52):
+    # Tapered folds, irregular tears, and a contrasting turned inner lining.
+    points=[]
+    rows=len(levels)
+    tears=[r(0,1)**4 for _ in range(n+1)]
+    for inside in (False,True):
+        for row,(z,rx,ry,drop) in enumerate(levels):
+            for i in range(n+1):
+                a=opening+(2*pi-2*opening)*i/n
+                fold=(.06*sin(9*a+.6*row)+.029*cos(17*a))*(1-row/rows)
+                radius=1+fold-(.045 if inside else 0)
+                fall=drop*(1-cos(a))*.5
+                t=fray*(tears[i]+.3*cos(5*a)) if row==0 else 0
+                points.append((rx*radius*sin(a),-ry*radius*cos(a),z-fall+t))
+    size=rows*(n+1)
+    polys=[]
+    for i in range(n):
+        for j in range(rows-1):
+            a=i+j*(n+1)
+            face=(a,a+1,a+n+2,a+n+1)
+            polys.extend([face,tuple(v+size for v in reversed(face))])
+        polys.append((i+1,i,i+size,i+size+1))
+    part(points,polys,c,(0,0,0),(0,0,0))
+    colors[-size:]=[wool]*size
+    for i in range(n+1):
+        if tears[i]>.4:
+            colors[-size*2+i]=hem
+
+rings(wool,(0,0,0),[(-.052,.137,.094),(.11,.114,.081),(.264,.164,.099),(.31,.106,.066)],16,noise=.036)
+tube(skin,(0,0,.345),.047,.118)
+rings(strap,(0,0,0),[(.023,.143,.11),(.071,.14,.106)],18)
+buckle(0,-.112,.048,.057,.042)
+pouch((-.092,-.088,.019),.084,.092,hide,-1)
+pouch((.11,-.066,.034),.073,.07,canvas,-1)
+for d in (-1,1):
+    block(strap,(.09*d,-.079,.192),(.032,.026,.26),.005,(0,d*10,0))
+    buckle(.084*d,-.095,.152,.036,.027)
+    rod(pewter,(.086*d,-.09,.239),(0,-.117,.151),.005)
+loop(gold,(0,-.119,.155),.016,.016,.004,(90,0,0))
+finish('Doublet',parent=body)
+rag('71685d',[(-.143,.185,.14,.033),(-.052,.162,.13,.021),(.035,.136,.099,0)],.046,.19)
+skirt=finish('Coattails',parent=body)
+rag(linen,[(-.11,.261,.146,.069),(-.034,.23,.135,.039),(.024,.102,.091,0)],.038,.12)
+for i in range(3):
+    loop(['393b36','585850','44443d'][i],(0,-.012,.007+i*.017),.103-i*.007,.106-i*.006,.023,(16-i*3,i*9-6,0))
+oval(gold,(.092,-.092,-.033),.013,.009,.014)
+mantle=finish('Mantle',(0,0,.294),body)
+# Two hanging panels leave the legs free even during a deep crouch.
+tails=[]
+for d in (-1,1):
+    points=[]
+    for row,(w,z,y) in enumerate([(.111,-.49,.12),(.117,-.31,.102),(.092,-.13,.061),(.075,.0,0)]):
+        for i in range(17):
+            t=i/16
+            points.append((d*(.008+2*w*t),y-.107*t*t+.016*sin(14*t+row),z+(r(0,.06)+.09*t if not row else 0)))
+    quads=[(i,i+1,i+18,i+17) for i in range(51) if i%17!=16]
+    part(points,quads+[tuple(reversed(q)) for q in quads],'807466',(0,0,0),(0,0,0))
+    tails.append(finish('Cape'+('R' if d<0 else 'L'),(0,.08,.28),body))
+
+# Canvas pack, two buckled straps, a rolled blanket, coil of rope and flask.
+block('7f684c',(0,.174,.14),(.288,.16,.302),.031,wear=.26)
+block('a48866',(0,.244,.145),(.279,.05,.255),.022,wear=.24)
+block('b49a74',(0,.266,.229),(.285,.034,.099),.016,wear=.23)
+for d in (-1,1):
+    x=.092*d
+    block(strap,(x,.275,.154),(.028,.016,.31),.005)
+    block(hide,(x,.288,.226),(.022,.012,.166),.004)
+    buckle(x,.297,.181)
+    for i in range(4):
+        oval(pewter,(x,.296,.206+i*.016),.0026,.002,.003,n=5)
+    rod(strap,(x,.275,.297),(x,.235,.375),.014)
+    block(strap,(d*.147,.19,.147),(.018,.134,.031),.005)
+pouch((-.073,.288,.085),.132,.124,hide)
+pouch((.143,.208,.05),.091,.118,'625c50')
+tube('554b47',(0,.186,.353),.077,.369,20,(0,90,0))
+for d in (-1,1):
+    tube(hair,(d*.185,.186,.353),.065,.005,16,(0,90,0))
+    for j in range(32):
+        def coil(k):
+            a=k*.52
+            rad=.009+k*.00172
+            return (d*.19,.186+rad*sin(a),.353+rad*cos(a))
+        rod('786b5d',coil(j),coil(j+1),.008,6)
+    tube(hide,(d*.095,.186,.353),.082,.031,18,(0,90,0))
+    buckle(d*.095,.268,.354,.032,.021)
+for j in range(4):
+    loop(['b48b55','977446'][j%2],(-.16-j*.009,.187,.184),.048,.107-j*.004,.009,(90,j*4-7,90))
+for j in range(4):
+    rod(strap,(-.203,.176,.24+j*.008),(-.138,.176,.24+j*.008),.006)
+rod(thread,(-.169,.179,.235),(-.19,.224,.023),.006)
+rod(hide,(.091,.29,.198),(.088,.318,.138),.011)
+oval('655e53',(.092,.315,.092),.044,.035,.054)
+tube(pewter,(.092,.315,.144),.022,.031)
+loop(gold,(.092,.315,.166),.016,.016,.004,(90,0,0))
+pack=finish('Rucksack',parent=body)
+
+# A narrow jaw, hollow cheeks, heavy eyebrows and a long, angular nose.
+rings(skin,(0,0,0),[(-.082,.036,.041,0,-.046),(-.054,.067,.066,0,-.021),
+    (-.013,.077,.081,0,-.009),(.012,.085,.088),(.066,.081,.086),(.098,.061,.071)],16)
+rings(beard,(0,0,0),[(-.09,.033,.036,0,-.05),(-.075,.05,.048,0,-.04),(-.05,.066,.059,0,-.028)],13,noise=.07)
+oval(skin,(0,-.08,-.069),.032,.015,.013)
+rings('d0956d',(0,-.087,0),[(-.031,.015,.019,0,-.015),(-.02,.019,.022,0,-.022),(.024,.01,.011)],7)
+rod('603831',(-.025,-.09,-.049),(.014,-.094,-.046),.003)
+oval(hair,(0,.032,.012),.096,.088,.091)
+for d in (-1,1):
+    oval(blush,(.081*d,-.005,-.014),.018,.021,.033)
+    oval(beard,(d*.036,-.08,.007),.026,.007,.012,(0,d*-12,0))
+    oval('211917',(d*.035,-.088,.006),.015,.005,.006)
+    oval('f2c99a',(d*.032,-.093,.008),.003,.002,.002,n=5)
+    rod(hair,(d*.013,-.092,.015),(d*.059,-.074,.024),.009)
+    for j in range(7):
+        a=j*.34-.83
+        rings(pick([hair,'50372b','442f24']),(.078*d*cos(a),.094*sin(a),.027),
+            [(-r(.059,.102),.002,.003,d*.01,.01),(-.033,.014,.023),(.037,.022,.024)],6)
+# Beaten kettle hat with a scalloped lip, leather binding and rivets.
+rings('625a50',(0,0,0),[(.025,.174,.182),(.032,.18,.19),(.04,.166,.178),(.062,.119,.132),
+    (.095,.112,.12),(.131,.091,.099),(.156,.066,.067),(.17,.032,.034)],24,noise=.019)
+loop(pewter,(0,0,.03),.178,.187,.005,n=28)
+rings(strap,(0,0,0),[(.059,.124,.135),(.085,.119,.13)],24)
+for j in range(12):
+    a=j*pi/6
+    oval(gold,(.12*cos(a),.133*sin(a),.073),.006,.006,.006,n=6)
+oval(pewter,(0,0,.17),.016,.017,.009)
+buckle(-.055,-.121,.072,.036,.027)
+block(iron,(0,-.149,.062),(.036,.104,.018),.005)
+head=finish('Head',(0,-.035,.446),body)
+tube(iron,(0,0,.01),.061,.012,16)
+loop(gold,(0,0,.016),.059,.059,.004)
+rings('f9deb0',(0,0,0),[(.015,.037,.036),(.026,.029,.028),(.102,.026,.026),(.113,.023,.022)],13,noise=.071)
 for j in range(10):
-    a=2*pi*j/10
-    oval('473023',(.06*sin(a),.007+.066*cos(a),.08+.012*sin(3*a)),.033,.032,.045,n=7)
-for d in [-1,1]:
-    oval(skin,(d*.078,-.006,.019),.016,.021,.027)
-    block(hair,(d*.031,-.084,.044),(.045,.018,.012),.003,(0,-10*d,0))
-    oval('251718',(d*.032,-.084,.027),.011,.005,.006)
-oval(hair,(0,-.028,-.021),.076,.071,.061)
-oval(skin,(0,-.089,.012),.018,.022,.025)
-head=finish('Head',(0,-.017,.307),body)
-limbs=[]
-for side,x in [('L',1),('R',-1)]:
-    oval(cloth,(.016*x,-.008,-.029),.064,.067,.079,(-19,0,0))
-    rod(skin,(.021*x,-.027,-.058),(.043*x,-.073,-.123),.046)
-    rod(skin,(.043*x,-.073,-.123),(.046*x,-.185,-.053),.035)
-    rod(leather,(.043*x,-.108,-.102),(.046*x,-.178,-.06),.041)
-    rod(brass,(.046*x,-.168,-.066),(.046*x,-.18,-.059),.043)
-    oval('775139',(.046*x,-.202,-.044),.037,.044,.043)
-    arm=finish('Arm'+side,(.14*x,0,.171),body)
-    finish('Grip'+side,(.046*x,-.211,-.04),arm)
-    rings('534536',(0,0,0),[(-.185,.047,.05),(-.081,.063,.071),(.024,.068,.071)],10)
-    thigh=finish('Thigh'+side,(x*.064,0,0),legs)
-    rings('58351f',(0,0,0),[(-.147,.049,.048),(-.095,.046,.048),(-.021,.061,.067)],10)
-    tube('764525',(0,0,-.029),.066,.038,10)
-    block('513223',(0,-.031,-.139),(.109,.174,.075),.026)
-    block('34221c',(0,-.031,-.174),(.113,.184,.023),.008)
-    shin=finish('Boot'+side,(0,0,-.174),thigh)
-    limbs.append((x,thigh,shin,arm))
+    a=j*pi/5
+    h=r(.009,.051)
+    oval('ffeac0',(.025*sin(a),.025*cos(a),.112-h*.5),.006,.006,h*.57,n=6)
+    if j%3==0:
+        oval('ffedc5',(.058*sin(a),.058*cos(a),.012),.006,.007,r(.013,.029),n=6)
+rod(hair,(0,0,.108),(.006,0,.13),.003)
+lamp=finish('Candle',(0,-.184,.071),head)
+rings(fire,(0,0,0),[(0,.009,.009),(.021,.019,.018),(.044,.014,.013,.004,0),(.08,.001,.001,-.005,.003)],9)
+finish('Flame',(0,0,.119),lamp)
+
+# Overlapping sleeves and gaiters conceal the two-bone joints.
+for side,d in [('L',1),('R',-1)]:
+    rings('5e5143',(0,0,0),[(-.225,.059,.061),(-.195,.078,.079),(-.136,.069,.077),(.009,.075,.082)],12,noise=.063)
+    thigh=finish('Thigh'+side,(d*.066,0,0),body)
+    rings('bca481',(0,0,0),[(-.202,.034,.038),(-.083,.042,.044),(.014,.049,.054)],11)
+    for j in range(4):
+        tube('928065',(0,0,-.076-.024*j),.045-j*.001,.009,11,(0,8*d,0))
+    rings('6f604d',(0,0,0),[(-.069,.048,.052),(-.052,.067,.066),(.023,.063,.071)],11,noise=.11)
+    shin=finish('Shin'+side,(0,0,-.21),thigh)
+    block('302725',(0,-.033,-.047),(.108,.19,.026),.01)
+    block('594032',(0,-.036,-.022),(.104,.178,.057),.021,wear=.25)
+    tube(strap,(0,0,.018),.055,.066)
+    tube(hide,(0,0,.047),.062,.033,12,(0,6*d,0))
+    for j in range(3):
+        rod(edge,(-.043,-.055-j*.017,.003),(.043,-.043-j*.017,.003),.006)
+    finish('Boot'+side,(0,0,-.207),shin)
+    rings('797166',(0,0,0),[(-.172,.055,.061),(-.111,.069,.072),(-.03,.073,.075),(.035,.047,.045)],12,noise=.05)
+    upper=finish('Arm'+side,(d*.15,0,.268),body)
+    rag('8e8272',[(-.125,.065,.066,.021),(-.062,.057,.06,.008),(.024,.06,.064,0)],.022,n=23)
+    tube(wool,(0,0,-.114),.046,.051,10)
+    tube(hide,(0,0,-.136),.042,.018,10)
+    fore=finish('Forearm'+side,(0,0,-.169),upper)
+    oval(skin,(0,.009,0),.034,.031,.048)
+    for j in range(4):
+        oval(skin,(-d*.013,-.016,.028-j*.018),.032,.014,.009,(0,0,d*-16),n=7)
+    oval(skin,(-d*.035,-.009,.014),.013,.018,.029,(30,d*16,0),n=7)
+    finish('Grip'+side,(0,0,-.181),fore)
+
+# The staff spans one metre from left to right with the ferrule at local +X in Unity.
+tube('855831',(0,0,0),.016,1,11,(0,90,0))
+for j in range(18):
+    tube(hide,(-.15+j*.022,0,0),.018,.019,10,(0,89,6))
+for x in (-.439,-.396,-.162,.24,.427,.468):
+    tube(pewter,(x,0,0),.021,.021,10,(0,90,0))
+    tube(gold,(x+.009,0,0),.022,.004,10,(0,90,0))
+rings(iron,(-.461,0,0),[(-.039,.02,.02),(.039,.008,.008)],9,(0,-90,0))
+tube(iron,(.482,0,0),.023,.036,10,(0,90,0))
+staff=finish('Staff',parent=root)
+# Give the editable rig a relaxed standing pose. The game solves these
+# rotations again every frame, using the same joint positions and lengths.
+for side,d in [('L',1),('R',-1)]:
+    group.objects['Arm'+side].rotation_euler=Euler((radians(7),radians(-14*d),0))
+    group.objects['Forearm'+side].rotation_euler.x=radians(-92 if d<0 else -22)
+    group.objects['Grip'+side].rotation_euler.x=radians(85 if d<0 else 15)
+    group.objects['Thigh'+side].rotation_euler.x=radians(-18 if d<0 else 2)
+    group.objects['Shin'+side].rotation_euler.x=radians(20 if d<0 else 12)
+    group.objects['Boot'+side].rotation_euler.x=radians(-2 if d<0 else -14)
+bpy.context.view_layer.update()
+hand=group.objects['GripR'].matrix_world.translation
+staff.location=(hand.x,hand.y,.543)
+staff.rotation_euler.y=radians(-90)
+staff.scale.x=1.13
+
+# Vertex patina and ambient occlusion baked per part keep the folds and
+# fittings readable as the light moves, even in the overhead camera.
+def weather(obj):
+    from mathutils.bvhtree import BVHTree
+    mesh=obj.data
+    tree=BVHTree.FromPolygons([v.co for v in mesh.vertices],[p.vertices for p in mesh.polygons],all_triangles=True)
+    rays=[Vector((cos(i*2.4),sin(i*2.4),.15+i*.105)).normalized() for i in range(12)]
+    for v,entry in zip(mesh.vertices,mesh.color_attributes['Pigment'].data):
+        normal=v.normal
+        if normal.length<.01:
+            continue
+        origin=v.co+normal*.001
+        rot=normal.to_track_quat('Z','Y')
+        hits=sum(tree.ray_cast(origin,rot@ray,.058)[0] is not None for ray in rays)
+        gain=(1.03-hits*.034)*r(.93,1.065)
+        entry.color_srgb=tuple(min(1,c*gain) for c in entry.color_srgb[:3])+(entry.color_srgb[3],)
+for obj in group.objects:
+    if obj.type=='MESH' and obj.name not in ('Flame','Candle'):
+        weather(obj)
+
 
 def key(obj,f,angles,pos=None):
     obj.rotation_euler=tuple(map(radians,angles))
     obj.keyframe_insert(data_path='rotation_euler',frame=f)
-    if pos:
+    if pos is not None:
         obj.location=pos
         obj.keyframe_insert(data_path='location',frame=f)
 
+# Author secondary movement only. Unity drives the gait, hands and knees.
 for f in list(range(0,61,5))+list(range(61,81)):
     walk=f>=61
     t=2*pi*((f-61)/19 if walk else f/60)
-    bob=.022*(-cos(t*2))-.018 if walk else .007*sin(t)
-    key(body,f,(-6 if walk else 0,2*sin(t),6*cos(t) if walk else 0),(0,0,.37+bob))
-    key(head,f,(-3*sin(t),0,3*sin(t)))
-    key(legs,f,(0,0,0),(0,0,.361+(bob if walk else 0)))
-    for x,thigh,shin,arm in limbs:
-        swing=x*cos(t)
-        key(thigh,f,(-36*swing-10 if walk else -3,0,0))
-        key(shin,f,(15+max(0,x*sin(t))*46 if walk else 6,0,0))
-        key(arm,f,((10*swing if walk else 3*sin(t))-(36 if x>0 else 0),0,0))
+    key(mantle,f,(2*sin(t),1.5*cos(t),0),(0,0,.294+.006*sin(t)))
+    key(pack,f,(-3+3*cos(t*2-.65),4*sin(t-.45),-5*cos(t)) if walk else (-1+sin(t),0,0),
+        (0,0,.009*sin(t*2-.72) if walk else .004*sin(t)))
+    key(skirt,f,(0,2*sin(t),6*cos(t)) if walk else (0,0,sin(t)))
+    for i,tail in enumerate(tails):
+        key(tail,f,(17+10*sin(t+i*pi-.6),3*cos(t),5*sin(t)) if walk else (3+2*sin(t+i),0,0))
 scene.timeline_markers.new('Idle',frame=0)
 scene.timeline_markers.new('Walk',frame=61)
 scene.frame_set(0)

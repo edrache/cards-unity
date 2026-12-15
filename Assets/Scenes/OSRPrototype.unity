@@ -189,7 +189,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: LANTERN
+  m_Text: CANDLE
 --- !u!222 &43557013
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -678,6 +678,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fcbaa08becd6e4df59f4d58eb2684c23, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.ExpeditionHud
+  helmetCandle: 1
   leftHand: {fileID: 914507533}
   rightHand: {fileID: 667434216}
   hintPanel: {fileID: 1265247957}
@@ -2071,7 +2072,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Lantern
+  m_Text: Candle
 --- !u!1 &1014562840
 GameObject:
   m_ObjectHideFlags: 0
@@ -2646,7 +2647,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: LEFT HAND
+  m_Text: HELMET
 --- !u!222 &1250803197
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -3942,7 +3943,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.Delver3D
   model: {fileID: -8679921383154817045, guid: 6f6f290cb73d749c6ba9a42d57c6608c, type: 3}
-  kit: {fileID: -8679921383154817045, guid: 950795b70c80c4bc2b627f9b29bc50d0, type: 3}
   flame: {fileID: 670459077}
   carriedPole: {fileID: 856345322}
   profile: {fileID: 11400000, guid: 9b50c1e5f26e94a3f931367e24817cda, type: 2}
@@ -4009,7 +4009,6 @@ MonoBehaviour:
   floor: {fileID: 8936443413248518157}
   walls: {fileID: 7439626566512036488}
   kit: {fileID: -8679921383154817045, guid: 950795b70c80c4bc2b627f9b29bc50d0, type: 3}
-  loosePole: {fileID: 2026328701}
   seal: {fileID: 1984693546}
   grate: {fileID: 1297160783}
   rubble:

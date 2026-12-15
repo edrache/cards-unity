@@ -154,7 +154,7 @@ Shader "OSR/Catacomb"
             float3 eye = mul((float3x3)UNITY_MATRIX_V, delta);
             // Project the head and feet separately. A wall alongside the player can
             // intersect a shoulder even when its pivot is behind the foot position.
-            float3 head = mul((float3x3)UNITY_MATRIX_V, float3(0,0,-.87));
+            float3 head = mul((float3x3)UNITY_MATRIX_V, float3(0,0,-1.13));
             float3 axis = head * saturate(dot(eye.xy, head.xy) / max(.001, dot(head.xy,head.xy)));
             if (eye.z < axis.z - .43) return margin;
             float d = length(eye.xy - axis.xy);
@@ -189,7 +189,9 @@ Shader "OSR/Catacomb"
                 float3 n = normalize(i.normal);
                 float3 w = pow(abs(n), 5);
                 w /= max(.001, w.x+w.y+w.z);
-                float3 p = i.world * .42;
+                // Keep wear on the moving cloth and leather anchored to each joint.
+                float3 pigment = _Scenery < .5 ? TransformWorldToObject(i.world) * 2.8 : i.world;
+                float3 p = pigment * .42;
                 float4 a = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.yz);
                 float4 b = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.xz);
                 float4 c = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.xy);
@@ -199,7 +201,7 @@ Shader "OSR/Catacomb"
                 // Accumulate ochre dust in irregular patches near the bottoms of stones.
                 float dirt = smoothstep(.62,.85, grit.a + grit.r*.24) * (1-smoothstep(.04,.39,-i.original.z));
                 albedo = lerp(albedo, float3(.29,.175,.085), dirt*_Scenery*.84);
-                float scale = lerp(.19,1,_Scenery);
+                float scale = lerp(.47,1,_Scenery);
                 if (_Lower > 0)
                 {
                     // Broken vertical washes and ochre seams in cooler slate.
@@ -216,7 +218,7 @@ Shader "OSR/Catacomb"
                     albedo *= 1 + .48*smoothstep(.32,.68,-n.z);
                     scale = .56;
                 }
-                float2 plane = i.world.xy + i.world.z * float2(.43, .73);
+                float2 plane = pigment.xy + pigment.z * float2(.43, .73);
                 float4 detail = SAMPLE_TEXTURE2D(_Mineral,sampler_Mineral,plane * 1.75);
                 float mineral = smoothstep(.40,.79,grit.a + detail.r*.18);
                 albedo *= lerp(1, .49 + detail.r*1.12, scale);
@@ -245,6 +247,10 @@ Shader "OSR/Catacomb"
                 uint count = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(count)
                     Light source = GetAdditionalLight(lightIndex, inputData, inputData.shadowMask, ao);
+                    // The wick sits centimetres from the brim. Compress the highlights
+                    // on the wearer without dimming the pool on the flagstones.
+                    if (_Scenery < .5)
+                        source.distanceAttenuation = min(1.15, source.distanceAttenuation);
                     lit += LightingPhysicallyBased(brdf, source, inputData.normalWS, inputData.viewDirectionWS);
                     half grazing = 1 - saturate(dot(inputData.normalWS, source.direction));
                     lit += brdf.diffuse * source.color * (.061 * grazing * source.shadowAttenuation
@@ -255,7 +261,9 @@ Shader "OSR/Catacomb"
                 if (_Scenery < .5)
                 {
                     float proximity = 1 - smoothstep(.34, .57, length(i.world.xy - _CryptFocus.xy));
-                    lit += albedo * half3(.15,.108,.068) * (_CarriedFlame * proximity) * (.55 + .45*saturate(-n.z));
+                    half rim = pow(1 - saturate(dot(n, inputData.viewDirectionWS)), 3);
+                    half bounce = .5 + .66*saturate(-n.z) + .36*rim;
+                    lit += albedo * half3(.23,.18,.13) * (_CarriedFlame * proximity) * bounce;
                 }
                 lit *= smoothstep(.00035, .005, Max3(lit.r, lit.g, lit.b));
                 lit *= 1 - .59 * smoothstep(2.45,5.25,length(i.world.xy-_CryptFocus.xy));

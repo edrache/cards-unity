@@ -10,7 +10,7 @@ Hold Z or X, drag horizontally with the middle mouse button, or move the right s
 
 Open `OSR.blend` in Blender 4.2 LTS. The two collections export separately to `Assets/OSRPrototype/Models`. Preview the palette in Material Preview or set Solid shading to Attribute. The Pigment color attribute carries sRGB paint and its alpha identifies the luminous surfaces.
 
-- **Delver** uses a hierarchy of rigid parts. At 30 fps, frames 0–60 are Idle and 61–80 are Walk. Keep the Stride pivot and Body/ArmL/GripL and Body/ArmR/GripR attachment paths. The walk is in place. Unity steers the legs independently of the upper body.
+- **Delver** uses a hierarchy of rigid parts. At 30 fps, frames 0–60 are Idle and 61–80 are Walk. These clips animate the mantle, coat panels and rucksack. Blender shows the standing pose. Enter Play mode for the procedural steps and pole pickup.
 - **DungeonKit** contains individual meshes. Keep their names and local origins. WallShell follows the exposed edges of the 0.5 m cells of the Walls tilemap. It includes the irregular crest, burial niches and their contents. Its origin is the centre of cell (0, 0). UV0 stores XY offsets in metres relative to that cell. Keep the same UV coordinates on all parts of a burial niche so they move together. Unity aligns it to the board and places the slabs and props.
 
 After editing the Walls tilemap, save the scene and rebuild the Blender source. The generator reads the tile coordinates from the scene file. Check the hand-placed burial niches in `carve_walls` and the props in `DressCrypt` when changing the layout.
@@ -22,6 +22,16 @@ The following command regenerates the source, both FBX files and two packed line
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python Tools/Blender/build_catacombs.py
 ```
+
+Append `-- --delver-only` to skip writing the environment FBX and textures. This still rebuilds both collections in `OSR.blend`.
+
+## Candle bearer
+
+The character faces Blender -Y with Z up. Preserve the Body/Head/Candle/Flame hierarchy, the Staff pivot at the shaft centre and both chains beneath Body on each side (Arm/Forearm/Grip and Thigh/Shin/Boot, suffixed L or R). The limb solver reads lengths from the joint offsets and expects each segment to point down its local Z axis before posing. Staff spans one metre along X before scaling.
+
+`DelverRig` advances the cloth cycle by distance travelled and solves the elbows and knees after sampling the clips. A cycle covers two steps from the delver profile. `Delver3D` animates the right hand and a single staff mesh across pickup, carry and probing. The interaction state changes immediately so movement and probing remain responsive. At long pickup distances the shaft slides into reach during the crouch. The candle uses the existing lantern timer and throw path.
+
+To check the animation, pick up the pole at spawn, walk slowly and at full speed, then strafe while aiming. Check that the fingertips meet the shaft before lift, the ferrule reaches the probe point, and the light follows the brim. Set the candle down, pick it back up and throw it. Confirm the flame disappears on burnout.
 
 ## Visibility
 

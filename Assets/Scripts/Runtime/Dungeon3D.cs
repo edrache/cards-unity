@@ -15,7 +15,6 @@ namespace OsrDungeon
         [SerializeField] private Tilemap floor;
         [SerializeField] private Tilemap walls;
         [SerializeField] private Transform kit;
-        [SerializeField] private Transform loosePole;
         [SerializeField] private Transform seal;
         [SerializeField] private Transform grate;
         [SerializeField] private Transform[] rubble;
@@ -78,7 +77,6 @@ namespace OsrDungeon
                 Place("Door", door.Target.transform).localScale = new Vector3(width, 1, 1);
             }
 
-            Place("Pole", loosePole).localPosition = Vector3.back * .03f;
             Place("Seal", seal);
             Place("Track", transform).position = grate.position;
             Place("Grate", grate).localRotation = Quaternion.Euler(0, 0, 90) * Upright;
