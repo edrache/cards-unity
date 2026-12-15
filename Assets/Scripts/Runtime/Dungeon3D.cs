@@ -25,6 +25,8 @@ namespace OsrDungeon
         // Unity imports the kit Y-up. Height on the existing board points towards negative Z.
         internal static readonly Quaternion Upright = Quaternion.Euler(-90, 0, 0);
         private static readonly int Focus = Shader.PropertyToID("_CryptFocus");
+        private Vector3 previousPosition, previousRight;
+        private float cutawayPhase;
         private Renderer plateModel;
         private PressurePlateTrap.TrapState lastState;
         private MaterialPropertyBlock tint;
@@ -37,8 +39,11 @@ namespace OsrDungeon
             cameraData.requiresColorTexture = true;
             cameraData.requiresDepthTexture = true;
             cameraData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
-            view.transform.rotation = Quaternion.AngleAxis(-31f, Vector3.forward) * Quaternion.Euler(-44f, 0, 0);
-            view.GetComponent<CameraFollow>().BoardBounds = floor.GetComponent<TilemapRenderer>().bounds;
+            var follow = view.GetComponent<CameraFollow>();
+            follow.EnableOrbit(floor.GetComponent<TilemapRenderer>().bounds);
+            delver.GetComponent<DelverAim>().Orbit = follow;
+            previousPosition = delver.position;
+            previousRight = view.transform.right;
             view.backgroundColor = new Color(.035f, .04f, .065f);
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.27f, .28f, .28f);
@@ -238,7 +243,17 @@ namespace OsrDungeon
 
         private void LateUpdate()
         {
-            Shader.SetGlobalVector(Focus, delver.position);
+            // Travel through a repeating noise field. Retracing a route reveals
+            // different chips, while a stationary player and camera freeze the rim.
+            Vector4 focus = delver.position;
+            float distance = Vector3.Distance(previousPosition, delver.position);
+            float turn = Vector3.Distance(previousRight, view.transform.right);
+            if (distance + turn > .00001f)
+                cutawayPhase = Mathf.Repeat(cutawayPhase + distance * .053f + turn * .105f, 1f);
+            focus.w = cutawayPhase;
+            Shader.SetGlobalVector(Focus, focus);
+            previousPosition = delver.position;
+            previousRight = view.transform.right;
             if (plate.State == lastState)
                 return;
 

@@ -7,6 +7,7 @@ namespace OsrDungeon
     /// Keeps an orthographic camera centred on a target with light smoothing (snaps on start)
     /// and controls its zoom: the Zoom field (also live in Play mode) or the mouse wheel.
     /// </summary>
+    [DefaultExecutionOrder(-100)] // Update the view before the pointer and movement read its axes.
     [RequireComponent(typeof(Camera))]
     public sealed class CameraFollow : MonoBehaviour
     {
@@ -21,10 +22,49 @@ namespace OsrDungeon
         private const float MinZoom = 1.5f;
         private const float MaxZoom = 30f;
 
-        internal Bounds? BoardBounds { get; set; }
-
         private Camera view;
         private Vector3 velocity;
+        private Bounds? boardBounds;
+        private float turnSpeed;
+        internal bool Dragging { get; private set; }
+
+        internal void EnableOrbit(Bounds bounds)
+        {
+            boardBounds = bounds;
+            transform.rotation = Quaternion.AngleAxis(-31f, Vector3.forward) * Quaternion.Euler(-44f, 0, 0);
+        }
+
+        internal Vector2 BoardMovement(Vector2 input)
+        {
+            Vector2 right = transform.right;
+            return right * input.x + Vector2.Perpendicular(right) * input.y;
+        }
+
+        private void Update()
+        {
+            if (!boardBounds.HasValue || target == null)
+                return;
+
+            var keyboard = Keyboard.current;
+            float axis = Gamepad.current?.rightStick.ReadValue().x ?? 0f;
+            if (keyboard != null)
+                axis += keyboard.xKey.ReadValue() - keyboard.zKey.ReadValue();
+
+            turnSpeed = Mathf.MoveTowards(turnSpeed, Mathf.Clamp(axis, -1f, 1f) * 105f, 950f * Time.deltaTime);
+            float degrees = turnSpeed * Time.deltaTime;
+            var mouse = Mouse.current;
+            Dragging = mouse != null && mouse.middleButton.isPressed;
+            if (Dragging)
+                degrees += mouse.delta.ReadValue().x * .24f;
+
+            // Rotate the camera arm immediately. Smoothing the arm itself would
+            // pull the player off screen during fast turns.
+            if (degrees != 0f)
+            {
+                transform.RotateAround(target.position, Vector3.forward, degrees);
+                velocity = Quaternion.AngleAxis(degrees, Vector3.forward) * velocity;
+            }
+        }
 
         private void Awake()
         {
@@ -65,7 +105,7 @@ namespace OsrDungeon
         private Vector3 TargetPosition()
         {
             Vector3 focus = target.position;
-            if (BoardBounds is Bounds board)
+            if (boardBounds is Bounds board)
             {
                 // Bias the framing towards the room near an edge, retaining space for the pointer.
                 float x = Mathf.Max(0, board.extents.x - zoom * view.aspect * .74f);

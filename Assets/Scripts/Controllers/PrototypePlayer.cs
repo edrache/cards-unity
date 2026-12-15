@@ -84,6 +84,8 @@ namespace OsrDungeon
             }
 
             movement = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
+            if (aim.Orbit != null)
+                movement = aim.Orbit.BoardMovement(movement);
 
             bool pressed = interact.WasPressedThisFrame();
             bool pointerInput = interact.activeControl?.device is Mouse;

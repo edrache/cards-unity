@@ -46,6 +46,7 @@ namespace OsrDungeon
         private float extension;
         private float requestedRange;
 
+        internal CameraFollow Orbit { get; set; }
         public Vector2 PointerScreen => dungeonCamera.WorldToScreenPoint(PointerWorld);
         public Vector2 PointerWorld { get; private set; }
 
@@ -109,7 +110,7 @@ namespace OsrDungeon
             float depth = dungeonCamera.WorldToScreenPoint(origin).z;
             if (hold != null && hold.IsDown)
                 return;
-            if (Captured)
+            if (Captured && (Orbit == null || !Orbit.Dragging))
             {
                 Vector2 delta = Mouse.current.delta.ReadValue();
                 // Project the screen displacement onto the XY board along the view ray.

@@ -23,7 +23,15 @@ Shader "OSR/Catacomb"
             float4 _BoardEdges;
             float _Glow, _Scenery, _Lower;
         CBUFFER_END
-        float4 _CryptFocus;
+        float4 _CryptFocus; // XYZ is the player pivot. W advances only with travel and orbit.
+
+        float BrokenEdge(float2 coord)
+        {
+            float2 uv = coord * .19 + _CryptFocus.w;
+            float broad = SAMPLE_TEXTURE2D_LOD(_Mineral, sampler_Mineral, uv, 3).a;
+            float chips = SAMPLE_TEXTURE2D_LOD(_Mineral, sampler_Mineral, coord * .64 - _CryptFocus.w, 2).a;
+            return clamp((broad - .5) * 1.35 + (chips - .5) * .68, -1, 1);
+        }
 
         struct Vertex
         {
@@ -58,10 +66,12 @@ Shader "OSR/Catacomb"
                 // Open a wider view on the perimeter. Preserve side walls beside doors.
                 float2 edge = min(anchor - _BoardEdges.xy, _BoardEdges.zw - anchor);
                 float inside = smoothstep(.46, 1.64, min(edge.x, edge.y));
-                float width = lerp(2.42, .78, inside);
+                float roughness = BrokenEdge(anchor);
+                float width = lerp(2.42, .78, inside) + roughness * .27;
+                front += roughness * .19;
                 float opening = (1 - smoothstep(width, width + 1.48, side))
                     * smoothstep(lerp(-1.48, -.82, inside), lerp(.06, .48, inside), front);
-                float exposed = max(.26, front * .84 - 1.86);
+                float exposed = max(.32, front * .84 - 1.86) + roughness * .21;
                 float sink = max(0, 3.74 - exposed) * opening;
                 // Keep relief on the rim while leaving the carvings at their original scale.
                 float crest = smoothstep(2.85, 3.55, -o.original.z);
@@ -87,8 +97,11 @@ Shader "OSR/Catacomb"
             float3 axis = head * saturate(dot(eye.xy, head.xy) / max(.001, dot(head.xy,head.xy)));
             if (eye.z < axis.z - .43) return;
             float d = length(eye.xy - axis.xy);
+            // Distort only the outer edge, leaving a guaranteed clear core.
+            if (d > .70) return;
+            float radius = .50 + .13 * clamp(BrokenEdge(eye.xy * 2.4) * 1.6, -1, 1);
             float grain = frac(52.982 * frac(dot(floor(i.clipPos.xy),float2(.06711, .005837))));
-            clip(d - .36 - grain * .09);
+            clip(d - radius - grain * .055);
         }
         ENDHLSL
 
@@ -180,6 +193,7 @@ Shader "OSR/Catacomb"
             Name "DepthNormals"
             Tags { "LightMode"="DepthNormalsOnly" }
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex StoneVertex
             #pragma fragment Normals
             half4 Normals(Pixel i) : SV_Target { ClearSight(i); return half4(normalize(i.normal),0); }
@@ -191,6 +205,7 @@ Shader "OSR/Catacomb"
             Tags { "LightMode"="DepthOnly" }
             ColorMask 0
             HLSLPROGRAM
+            #pragma target 3.5
             #pragma vertex StoneVertex
             #pragma fragment Depth
             half4 Depth(Pixel i) : SV_Target { ClearSight(i); return 0; }

@@ -2,6 +2,10 @@
 
 Open `Assets/Scenes/OSRPrototype.unity` and press Play. The original XY tilemaps still drive gameplay. The camera looks across the room at an angle and height points along negative Z. The rectangular flagstone courses and ossuary props are dressed for this scene. The procedural and gym scenes are unchanged.
 
+## Camera controls
+
+Hold Z or X, drag horizontally with the middle mouse button, or move the right stick sideways to orbit the delver. The wheel changes zoom. Movement follows the view, while a middle-button drag preserves the current aim on the board. The starting view and elevation reset when the scene restarts.
+
 ## Blender source
 
 Open `OSR.blend` in Blender 4.2 LTS. The two collections export separately to `Assets/OSRPrototype/Models`. Preview the palette in Material Preview or set Solid shading to Attribute. The Pigment color attribute carries sRGB paint and its alpha identifies the luminous surfaces.
@@ -23,4 +27,6 @@ The following command regenerates the source, both FBX files and two packed line
 
 Dungeon3D sends the delver position to Crypt.shader after movement. The shader lowers vertices along the line of sight, leaving a continuous rim above the flagstones. The crest is centred at 3.74 m in Blender. Adjust the height in StoneVertex if you change the last profile row. A second mask removes fragments in front of the projected body, including overhanging doorways. Color, depth and normals share both operations. Collision and the shadow caster keep the original geometry. Traveller.mat excludes the player and carried items from the mask.
 
-To check the effect, walk along the southern wall, pass under the gate, then take the southern route around the grate. Try both ends of the zoom range. Check that the delver stays visible, the wall tops return after passing and the shadows stay in place.
+The cutaway samples the mineral map at two scales. Distance travelled and camera rotation advance its texture coordinates. Both the rock profile and the edge around the projected silhouette vary between approaches and settle when movement stops.
+
+To check the effect, walk along the southern wall, pass under the gate, then take the southern route around the grate. Orbit at the doorway and a corner. Try both ends of the zoom range. Check that the delver stays visible, the wall tops return after passing and the shadows stay in place.

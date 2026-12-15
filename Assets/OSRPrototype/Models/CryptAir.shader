@@ -39,9 +39,12 @@ Shader "OSR/Catacomb air"
                 float weight = exp2(-dot(radial,radial)*2.1/(width*width));
                 weight *= smoothstep(-.8,.72,timeAtAxis) * smoothstep(-.7,.76,height)
                        * (1-smoothstep(2.6,4.2,height));
-                float2 uv = float2(radial.x-radial.y, height*.059 + _Time.y*.012);
+                // Measure across the shaft in the current view. A fixed world
+                // diagonal collapses the particle grid at two orbit angles.
+                float across = dot(radial, normalize(float2(-dir.y, dir.x)));
+                float2 uv = float2(across, height*.059 + _Time.y*.012);
                 float wisps = SAMPLE_TEXTURE2D(_Mineral,sampler_Mineral,uv*.45).r;
-                float2 cell = float2(radial.x-radial.y, height)*23;
+                float2 cell = float2(across, height)*23;
                 cell.y -= _Time.y*.85;
                 cell.x += .38*sin(_Time.y*.71+cell.y*.21);
                 float3 hash = frac(floor(cell).xyx * float3(.1031,.103,.0973));
