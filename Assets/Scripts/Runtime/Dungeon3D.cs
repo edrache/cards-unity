@@ -65,6 +65,8 @@ namespace OsrDungeon
             sight.AddGate(grate.GetComponent<Collider2D>());
             BuildTiles();
             DressCrypt();
+            // The life-size traveller needs clearance for the brim and candle.
+            const float portalScale = 1.65f;
             foreach (var door in FindObjectsByType<Door>(FindObjectsSortMode.None))
             {
                 if (door.gameObject.scene != gameObject.scene)
@@ -73,13 +75,15 @@ namespace OsrDungeon
                     sprite.forceRenderingOff = true;
                 sight.AddGate(door.Target);
                 float width = door.Doorway.size.x / 1.5f;
-                Place("Frame", door.transform).localScale = new Vector3(width, 1, 1);
-                Place("Door", door.Target.transform).localScale = new Vector3(width, 1, 1);
+                Place("Frame", door.transform).localScale = new Vector3(width, portalScale, 1);
+                Place("Door", door.Target.transform).localScale = new Vector3(width, portalScale, 1);
             }
 
             Place("Seal", seal);
             Place("Track", transform).position = grate.position;
-            Place("Grate", grate).localRotation = Quaternion.Euler(0, 0, 90) * Upright;
+            Transform bars = Place("Grate", grate);
+            bars.localScale = new Vector3(1, portalScale, 1);
+            bars.localRotation = Quaternion.Euler(0, 0, 90) * Upright;
             plateModel = Place("Plate", plate.transform).GetComponent<Renderer>();
             foreach (var rock in rubble)
                 Place("Rubble", rock);

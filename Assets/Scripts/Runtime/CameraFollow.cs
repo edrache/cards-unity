@@ -114,10 +114,12 @@ namespace OsrDungeon
                 focus.y = Mathf.Clamp(focus.y, board.center.y - y, board.center.y + y);
                 // A rotated view projects both board axes onto the same screen edge.
                 focus = Vector3.MoveTowards(target.position, focus, zoom * .44f * Mathf.Min(1, view.aspect));
+                // At close zoom frame the whole figure, including the candle.
+                focus.z -= Mathf.Lerp(.87f, .34f, Mathf.InverseLerp(MinZoom, 3f, zoom));
             }
 
             Vector3 forward = transform.forward;
-            float depth = (target.position.z - transform.position.z) / forward.z;
+            float depth = (focus.z - transform.position.z) / forward.z;
             return focus - forward * depth;
         }
     }

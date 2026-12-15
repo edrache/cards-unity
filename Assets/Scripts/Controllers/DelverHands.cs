@@ -209,7 +209,7 @@ namespace OsrDungeon
         private void OfferPointerHints()
         {
             Vector2 pointer = aim.PointerWorld;
-            if (!HoldsPole && loosePole.activeInHierarchy && poleOnFloor.bounds.Contains(new Vector3(pointer.x, pointer.y, poleOnFloor.bounds.center.z)))
+            if (!HoldsPole && loosePole.activeInHierarchy && OverPole(pointer))
             {
                 bool reach = CanPickUpPole();
                 if (reach || aim.Orbit == null || aim.HasClearPath(loosePole.transform.position))
@@ -242,7 +242,7 @@ namespace OsrDungeon
             if (HoldsPole || !CanPickUpPole())
                 return false;
 
-            if (requireAim && !poleOnFloor.bounds.Contains((Vector3)aim.PointerWorld))
+            if (requireAim && !OverPole(aim.PointerWorld))
                 return false;
 
             aim.Reach(0.13f);
@@ -250,7 +250,7 @@ namespace OsrDungeon
             loosePole.SetActive(false);
             carriedPole.SetActive(true);
             PolePickedUp?.Invoke();
-            ShowFeedback("Pole equipped in right hand.");
+            ShowFeedback(aim.Orbit != null ? "Pole held in both hands." : "Pole equipped in right hand.");
             if (jammedIn != null)
             {
                 // Pulling the pole out of the hinge re-arms the lid, even under the delver's feet.
@@ -565,9 +565,25 @@ namespace OsrDungeon
             return (position - body.position).sqrMagnitude <= profile.PickupRange * profile.PickupRange;
         }
 
+        private bool OverPole(Vector2 pointer)
+        {
+            if (aim.Orbit == null)
+                return poleOnFloor.bounds.Contains(new Vector3(pointer.x, pointer.y, poleOnFloor.bounds.center.z));
+            Vector2 local = loosePole.transform.InverseTransformPoint(pointer);
+            return Mathf.Abs(local.x) <= poleOnFloor.size.x * .5f && Mathf.Abs(local.y) <= poleOnFloor.size.y * .5f;
+        }
+
         private bool CanPickUpPole()
         {
-            return aim.CanReach(loosePole.transform.position, profile.PickupRange);
+            Vector2 point = loosePole.transform.position;
+            if (aim.Orbit != null)
+            {
+                // Both hands need room on the shaft, even at the ends.
+                Vector2 axis = loosePole.transform.right;
+                float limit = poleOnFloor.size.x * .5f - .25f;
+                point += axis * Mathf.Clamp(Vector2.Dot(body.position - point, axis), -limit, limit);
+            }
+            return aim.CanReach(point, profile.PickupRange);
         }
 
         /// <summary>The keyboard binding alone (the mouse one is taken by the throw while the lantern is held).</summary>

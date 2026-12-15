@@ -50,6 +50,7 @@ Shader "OSR/Catacomb"
             float3 normal : TEXCOORD1;
             half4 color : TEXCOORD2;
             float3 original : TEXCOORD3;
+            half2 finish : TEXCOORD4;
         };
 
         // Sink the rock along the sightline. Retain the chipped crest above the floor.
@@ -83,6 +84,7 @@ Shader "OSR/Catacomb"
             o.normal = TransformObjectToWorldNormal(v.normal);
             o.clipPos = TransformWorldToHClip(o.world);
             o.color = v.color;
+            o.finish = v.anchor;
             return o;
         }
 
@@ -154,7 +156,7 @@ Shader "OSR/Catacomb"
             float3 eye = mul((float3x3)UNITY_MATRIX_V, delta);
             // Project the head and feet separately. A wall alongside the player can
             // intersect a shoulder even when its pivot is behind the foot position.
-            float3 head = mul((float3x3)UNITY_MATRIX_V, float3(0,0,-1.13));
+            float3 head = mul((float3x3)UNITY_MATRIX_V, float3(0,0,-1.86));
             float3 axis = head * saturate(dot(eye.xy, head.xy) / max(.001, dot(head.xy,head.xy)));
             if (eye.z < axis.z - .43) return margin;
             float d = length(eye.xy - axis.xy);
@@ -190,13 +192,20 @@ Shader "OSR/Catacomb"
                 float3 w = pow(abs(n), 5);
                 w /= max(.001, w.x+w.y+w.z);
                 // Keep wear on the moving cloth and leather anchored to each joint.
-                float3 pigment = _Scenery < .5 ? TransformWorldToObject(i.world) * 2.8 : i.world;
+                float3 pigment = _Scenery < .5 ? TransformWorldToObject(i.world) * 2.1 : i.world;
                 float3 p = pigment * .42;
+                if (_Scenery < .5)
+                {
+                    // Object-space projections keep the weave fixed while the joints turn.
+                    w = pow(abs(TransformWorldToObjectDir(n)), 4);
+                    w /= max(.001, w.x+w.y+w.z);
+                }
                 float4 a = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.yz);
                 float4 b = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.xz);
                 float4 c = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.xy);
                 float4 grit = a*w.x+b*w.y+c*w.z;
                 float3 bump = float3(0,a.gb-.5)*w.x + float3(b.g-.5,0,b.b-.5)*w.y + float3(c.gb-.5,0)*w.z;
+                if (_Scenery < .5) bump = TransformObjectToWorldDir(bump, false);
                 float3 albedo = pow(abs(i.color.rgb),2.2);
                 // Accumulate ochre dust in irregular patches near the bottoms of stones.
                 float dirt = smoothstep(.62,.85, grit.a + grit.r*.24) * (1-smoothstep(.04,.39,-i.original.z));
@@ -237,6 +246,20 @@ Shader "OSR/Catacomb"
                 surface.alpha = 1;
                 surface.occlusion = 1;
                 surface.smoothness = .17 + grit.r*.27;
+                if (_Scenery < .5)
+                {
+                    // UV0 distinguishes battered metal, oiled hide and dusty cloth.
+                    half iron = saturate(2*i.finish.x - 1);
+                    half hide = saturate(1 - abs(2*i.finish.x - 1));
+                    half cloth = i.finish.y;
+                    half worn = smoothstep(.47, .77, detail.a*.53 + grit.a*.47);
+                    surface.metallic = iron * (.55 - .32*worn);
+                    surface.smoothness = .24 + iron*.35 + hide*.19 - cloth*.14 - worn*.08;
+                    half fuzz = pow(1-saturate(dot(n,inputData.viewDirectionWS)), 2);
+                    albedo *= 1 + .48*cloth*fuzz + (.37*worn-.14)*(cloth+hide);
+                    albedo += (iron*.16 + hide*.058 + cloth*.031)*smoothstep(.59,.77,detail.r);
+                    surface.albedo = albedo * _BaseColor.rgb;
+                }
                 surface.emission = float3(9,3.8,.72) * (1-i.color.a) * _Glow;
                 // Only local lights can reveal the room. Keep some diffuse colour
                 // on grazing facets, with the same range and shadow cutoff as direct light.
@@ -260,7 +283,7 @@ Shader "OSR/Catacomb"
                 // Dropping the lamp leaves the traveller subject to the same shadows as the room.
                 if (_Scenery < .5)
                 {
-                    float proximity = 1 - smoothstep(.34, .57, length(i.world.xy - _CryptFocus.xy));
+                    float proximity = 1 - smoothstep(.61, .91, length(i.world.xy - _CryptFocus.xy));
                     half rim = pow(1 - saturate(dot(n, inputData.viewDirectionWS)), 3);
                     half bounce = .5 + .66*saturate(-n.z) + .36*rim;
                     lit += albedo * half3(.23,.18,.13) * (_CarriedFlame * proximity) * bounce;

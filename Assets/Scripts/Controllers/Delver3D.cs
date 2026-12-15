@@ -17,11 +17,12 @@ namespace OsrDungeon
         private static readonly int Lantern = Shader.PropertyToID("_CryptLantern");
         private static readonly int CarriedFlame = Shader.PropertyToID("_CarriedFlame");
         private static readonly Vector3 Up = Vector3.back;
-        private const float PickupSeconds = .79f;
+        private const float PickupSeconds = 1.06f;
+        private const float StaffLength = 10 * .3048f;
         private DelverHands hands;
         private DelverAim aim;
         private DelverRig rig;
-        private Vector3 floorGrip, probePoint;
+        private Vector3 floorGrip, floorAxis, probePoint;
         private float angle, pickupAngle;
         private float pickup = 1, gripOffset, strike = 1;
         private Light glow;
@@ -67,12 +68,17 @@ namespace OsrDungeon
 
         private void BeginPickup()
         {
-            // Aim the right shoulder at a reachable point, keeping clear of both caps.
-            Vector3 shaft = hands.LoosePole.right;
-            gripOffset = Mathf.Clamp(Vector3.Dot(transform.position - FloorCentre, shaft), -.32f, .32f);
-            floorGrip = FloorCentre + shaft * gripOffset;
-            Vector3 to = Vector3.ProjectOnPlane(floorGrip - transform.position, Up);
-            pickupAngle = to.magnitude < .1f ? angle : Vector2.SignedAngle(Vector2.up, to) + 23;
+            // Approach perpendicular to the shaft, whichever side the player is on.
+            floorAxis = hands.LoosePole.right;
+            Vector3 normal = Vector3.Cross(Up, floorAxis);
+            if (Vector3.Dot(normal, FloorCentre - transform.position) < 0)
+            {
+                normal = -normal;
+                floorAxis = -floorAxis;
+            }
+            gripOffset = Mathf.Clamp(Vector3.Dot(transform.position - FloorCentre, floorAxis), -1.27f, 1.27f);
+            floorGrip = FloorCentre + floorAxis * gripOffset;
+            pickupAngle = Vector2.SignedAngle(Vector2.up, normal);
             pickup = 0;
         }
 
@@ -91,67 +97,37 @@ namespace OsrDungeon
             float dt = Time.deltaTime;
             if (!hands.HoldsPole) pickup = 1;
             pickup = Mathf.Min(1, pickup + dt / PickupSeconds);
-            strike = Mathf.Min(1, strike + dt / .38f);
-            float down = Ease(.04f, .45f, pickup);
-            float rise = Ease(.50f, .96f, pickup);
-            float reach = Ease(.13f, .47f, pickup);
-            float gaze = Mathf.LerpAngle(Vector2.SignedAngle(Vector2.up, aim.Facing),
-                pickupAngle, Ease(0, .34f, pickup) * (1 - rise));
-            angle = Mathf.MoveTowardsAngle(angle, gaze, dt * 740);
-            rig.Step(Quaternion.AngleAxis(angle, Vector3.forward) * Vector3.up, down * (1 - rise), dt);
-            PoseStaff(reach, rise);
-            PoseCandle();
-        }
-
-        private void PoseStaff(float reach, float rise)
-        {
-            Vector3 floorAxis = hands.LoosePole.right;
-            if (!hands.HoldsPole)
-            {
-                rig.Reach(Vector3.zero, 0);
-                PlaceStaff(FloorCentre, floorAxis, 1);
-                return;
-            }
-
-            // Keep the shaft on the floor until the fingers close. Slide it the
-            // last few centimetres when picking up at the edge of interaction range.
-            Vector3 near = transform.position + rig.Forward * .36f + rig.Right * .15f + Up * .027f;
-            Vector3 contact = near + Vector3.ClampMagnitude(floorGrip - near, .065f);
-            Vector3 grasp = Vector3.Lerp(floorGrip, contact, reach);
-            float jab = Ease(0, .32f, strike) * (1 - Ease(.53f, 1, strike));
+            strike = Mathf.Min(1, strike + dt / .52f);
+            float down = Ease(.085f, .445f, pickup);
+            float rise = Ease(.49f, .94f, pickup);
+            float reach = Ease(.2f, .455f, pickup);
+            float windup = DelverRig.Beat(pickup, 0, .082f, .09f, .23f)
+                + DelverRig.Beat(strike, 0, .15f, .17f, .34f);
+            float jab = DelverRig.Beat(strike, .13f, .39f, .58f, 1);
             Vector3 tip = carriedPole.transform.TransformPoint(Vector3.right * (carriedPole.size.x * .5f));
             tip.z = -.025f;
-            float probe = Mathf.Max(jab, Ease(.88f, 1.65f, Vector2.Distance(transform.position, tip)));
-            tip = Vector3.Lerp(tip, probePoint, jab);
-            Vector3 carry = rig.CarryGrip(probe);
-            Vector3 target = Vector3.Lerp(grasp, carry, rise)
-                + Up * (.075f * Mathf.Sin(Mathf.PI * rise));
-            rig.Reach(target, reach);
-
-            Vector3 hand = rise > 0 ? rig.Hand : grasp;
-            Vector3 toTip = Vector3.Lerp(rig.RestTip(), tip, probe) - hand;
-            float distance = toTip.magnitude;
-            float length = Mathf.Max(1.13f, distance + .17f);
-            // Pivot about the hand while lifting, keeping the ferrule clear of the floor.
-            float rotate = Ease(.08f, 1, rise);
-            Vector3 axis = Vector3.Slerp(floorAxis, toTip.normalized, rotate);
-            float hold = Mathf.Lerp(.5f + gripOffset, length - distance, rise);
-            length = Mathf.Lerp(1, length, rise);
-            float drop = Mathf.Max(.001f, -hand.z - .008f);
-            if (axis.z * (length - hold) > drop)
+            float aimWeight = Ease(1.05f, 1.86f, Vector2.Distance(transform.position, tip));
+            float probe = hands.HoldsPole ? Mathf.Max(jab, aimWeight) * rise : 0;
+            float gaze = Mathf.LerpAngle(Vector2.SignedAngle(Vector2.up, aim.Facing),
+                pickupAngle, Ease(0, .34f, pickup) * (1 - rise));
+            if (jab > 0)
+                gaze = Mathf.LerpAngle(gaze, Vector2.SignedAngle(Vector2.up, probePoint - transform.position), jab);
+            angle = Mathf.MoveTowardsAngle(angle, gaze, dt * 740);
+            rig.Step(Quaternion.AngleAxis(angle, Vector3.forward) * Vector3.up,
+                down * (1 - rise), probe, windup, dt);
+            if (hands.HoldsPole)
             {
-                axis.z = drop / (length - hold);
-                Vector3 flat = Vector3.ProjectOnPlane(axis, Up).normalized;
-                axis = flat * Mathf.Sqrt(1 - axis.z * axis.z) - Up * axis.z;
+                Vector3 near = transform.position + rig.Forward * .42f + Up * .027f;
+                Vector3 contact = near + Vector3.ClampMagnitude(floorGrip - near, .065f);
+                rig.Hold(Vector3.Lerp(floorGrip, contact, reach), floorAxis, gripOffset,
+                    reach, rise, probe, Vector3.Lerp(tip, probePoint, jab), StaffLength);
             }
-            rig.OrientFingers(axis, reach);
-            PlaceStaff(hand + axis * (length * .5f - hold), axis, length);
-        }
-
-        private void PlaceStaff(Vector3 centre, Vector3 axis, float length)
-        {
-            rig.Staff.SetPositionAndRotation(centre, Quaternion.FromToRotation(Vector3.right, axis));
-            rig.Staff.localScale = new Vector3(length, 1, 1);
+            else
+            {
+                rig.FreeHands();
+                rig.Staff.SetPositionAndRotation(FloorCentre, hands.LoosePole.rotation);
+            }
+            PoseCandle();
         }
 
         private void PoseCandle()
@@ -182,7 +158,7 @@ namespace OsrDungeon
             Vector3 light = wick.position + Up * .037f;
             glow.transform.position = light;
             glow.range = flame.pointLightOuterRadius;
-            glow.intensity = flame.intensity * 1.5f;
+            glow.intensity = flame.intensity * (hands.HoldsLantern ? 2.45f : 1.5f);
             float power = glow.enabled ? flame.intensity : 0;
             Shader.SetGlobalVector(Lantern, new Vector4(light.x, light.y, light.z, power));
             Shader.SetGlobalFloat(CarriedFlame, hands.HoldsLantern ? power : 0);

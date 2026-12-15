@@ -27,9 +27,22 @@ Append `-- --delver-only` to skip writing the environment FBX and textures. This
 
 ## Candle bearer
 
-The character faces Blender -Y with Z up. Preserve the Body/Head/Candle/Flame hierarchy, the Staff pivot at the shaft centre and both chains beneath Body on each side (Arm/Forearm/Grip and Thigh/Shin/Boot, suffixed L or R). The limb solver reads lengths from the joint offsets and expects each segment to point down its local Z axis before posing. Staff spans one metre along X before scaling.
+The character faces Blender -Y with Z up. Preserve the Body/Head/Candle/Flame hierarchy, the Staff pivot at the shaft centre and both chains beneath Body on each side (Arm/Forearm/Grip and Thigh/Shin/Boot, suffixed L or R). The limb solver reads lengths from the joint offsets and expects each segment to point down its local Z axis before posing. Staff spans ten feet (3.048 m) along X at unit scale. Keep the floor sprite length in sync for mouse picking. The gameplay probe range stays at 2.5 m.
 
-`DelverRig` advances the cloth cycle by distance travelled and solves the elbows and knees after sampling the clips. A cycle covers two steps from the delver profile. `Delver3D` animates the right hand and a single staff mesh across pickup, carry and probing. The interaction state changes immediately so movement and probing remain responsive. At long pickup distances the shaft slides into reach during the crouch. The candle uses the existing lantern timer and throw path.
+The character's Finish UV layer encodes metal (U=1), leather (U=0.5) and cloth (V=1). Preserve it when editing. Blender previews procedural grain and highlights. Unity uses these masks with the existing mineral maps, projected in joint space. The hem cuts, linings and loose threads are geometry.
+
+`DelverRig` advances the cloth cycle by distance travelled and solves the elbows and knees after sampling the clips. A cycle covers two steps from the delver profile. `Delver3D` drives a single shaft across pickup, carry and probing. Both hands follow points on that shaft. The interaction state changes immediately so movement and probing remain responsive. At long pickup distances the shaft slides into reach during the crouch. The candle uses the existing lantern timer and throw path.
+
+### Animation direction
+
+| Principles | Application |
+|---|---|
+| Squash and stretch, solid drawing | Compress the knees on contact and extend through the passing pose. Preserve bone lengths and the volume of the load. |
+| Anticipation, staging | Draw the torso back before stooping. Turn square to the shaft and keep both grips visible. |
+| Straight ahead and pose to pose, timing | Blend authored cloth poses with continuous movement. Use separate beats for reach, contact, lift and recovery. |
+| Slow in and slow out, arcs | Ease into the crouch and pauses. Swing the boots and raise the hands on curved paths. |
+| Follow through and overlapping action, secondary action | Let the head lead the shoulders and the pack lag behind them. Stagger the coat panels and the flicker of the flame. |
+| Exaggeration, appeal | Give the idle glance a readable hold and slight overshoot. Keep the bowed profile, candle and diagonal staff distinct from above. |
 
 To check the animation, pick up the pole at spawn, walk slowly and at full speed, then strafe while aiming. Check that the fingertips meet the shaft before lift, the ferrule reaches the probe point, and the light follows the brim. Set the candle down, pick it back up and throw it. Confirm the flame disappears on burnout.
 
