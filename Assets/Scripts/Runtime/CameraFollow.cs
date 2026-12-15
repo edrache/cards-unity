@@ -72,6 +72,8 @@ namespace OsrDungeon
                 float y = Mathf.Max(0, board.extents.y - zoom / transform.forward.z * .72f);
                 focus.x = Mathf.Clamp(focus.x, board.center.x - x, board.center.x + x);
                 focus.y = Mathf.Clamp(focus.y, board.center.y - y, board.center.y + y);
+                // A rotated view projects both board axes onto the same screen edge.
+                focus = Vector3.MoveTowards(target.position, focus, zoom * .44f * Mathf.Min(1, view.aspect));
             }
 
             Vector3 forward = transform.forward;

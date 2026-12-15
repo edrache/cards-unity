@@ -4003,6 +4003,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cb64fab786fa74745a1b923bd4832a7f, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.Dungeon3D
+  atmosphere: {fileID: 2100000, guid: bd3ab631c3fe4a6585df8c9b2c0b3331, type: 2}
+  delver: {fileID: 1592360755}
   view: {fileID: 256733297}
   floor: {fileID: 8936443413248518157}
   walls: {fileID: 7439626566512036488}
@@ -10758,7 +10760,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.CameraFollow
   target: {fileID: 1592360755}
   smoothTime: 0.12
-  zoom: 2.25
+  zoom: 2.85
   scrollWheelZoom: 1
   scrollStep: 0.12
 --- !u!1660057539 &9223372036854775807

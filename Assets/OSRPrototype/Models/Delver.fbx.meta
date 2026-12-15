@@ -7,53 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Amber
-    second: {fileID: 2100000, guid: 7276ee23aa011476586dc0ed7b40df39, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Fire
-    second: {fileID: 2100000, guid: 51f58c26ef35c444598f000e92849be7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Hide
-    second: {fileID: 2100000, guid: 7371452eee27649528ab11f79ea3511a, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Iron
-    second: {fileID: 2100000, guid: 23f0ab754c5ac4e1ea75760d91c046f5, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Linen
-    second: {fileID: 2100000, guid: 4636ea0f4add548a9a9f249d3d55e692, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Moss
-    second: {fileID: 2100000, guid: 49e6e3d3b622b493790f9f28ac864da1, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Oak
-    second: {fileID: 2100000, guid: 8080627d53cf64c8394539a6426e7e18, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Scarf
-    second: {fileID: 2100000, guid: 2223c933250444211bbc357e2a12f0a4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Sea
-    second: {fileID: 2100000, guid: 01b983fcd16824ae88f327da42ce816e, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Shade
-    second: {fileID: 2100000, guid: c10a23fac30a04a3faba4c608650f87b, type: 2}
+      name: Crypt
+    second: {fileID: 2100000, guid: bbe06ae3af43249c09b2fabcd69dab6b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

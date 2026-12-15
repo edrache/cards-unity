@@ -22,6 +22,7 @@ namespace OsrDungeon
         private Animation motion;
         private Light glow;
         private Renderer lampGlass;
+        private static readonly int Lantern = Shader.PropertyToID("_CryptLantern");
         private bool walking;
 
         private void Start()
@@ -35,9 +36,6 @@ namespace OsrDungeon
             facing = new GameObject("Facing").transform;
             facing.SetParent(transform, false);
             var avatar = Instantiate(model, facing, false);
-            // The light sits close to the body. Keep the hood from blacking out half the room.
-            foreach (var part in avatar.Find("Body").GetComponentsInChildren<Renderer>())
-                part.shadowCastingMode = ShadowCastingMode.Off;
             motion = avatar.GetComponent<Animation>();
             motion.wrapMode = WrapMode.Loop;
             motion.Play("Idle");
@@ -48,6 +46,8 @@ namespace OsrDungeon
             pole = Instantiate(kit.Find("Pole"), carriedPole.transform, false);
             lamp = Instantiate(kit.Find("Lamp"), flame.transform, false);
             lampGlass = lamp.GetComponent<Renderer>();
+            lampGlass.sharedMaterial = avatar.GetComponentInChildren<Renderer>().sharedMaterial;
+            pole.GetComponent<Renderer>().sharedMaterial = lampGlass.sharedMaterial;
             lampGlass.shadowCastingMode = ShadowCastingMode.Off;
             pole.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             glow = new GameObject("Lantern light").AddComponent<Light>();
@@ -57,7 +57,7 @@ namespace OsrDungeon
             glow.shadowNearPlane = .05f;
             glow.shadowBias = .025f;
             glow.shadowNormalBias = .12f;
-            glow.color = new Color(1f, .74f, .43f);
+            glow.color = new Color(1f, .72f, .39f);
         }
 
         private void Update()
@@ -103,18 +103,19 @@ namespace OsrDungeon
                 position.z = -hands.FlightHeight - .17f * (1f - hands.FlightProgress);
             }
             lamp.SetPositionAndRotation(position, Dungeon3D.Upright);
-            glow.transform.localPosition = Vector3.up * (hands.HoldsLantern ? .53f : .36f);
+            glow.transform.localPosition = Vector3.up * (hands.HoldsLantern ? .65f : .36f);
             if (glow.enabled != flame.isActiveAndEnabled)
             {
                 glow.enabled = flame.isActiveAndEnabled;
                 var spent = new MaterialPropertyBlock();
-                spent.SetColor("_EmissionColor", Color.black);
+                spent.SetFloat("_Glow", 0);
                 spent.SetColor("_BaseColor", Color.gray);
-                // The first material slot is the luminous glass.
                 lampGlass.SetPropertyBlock(glow.enabled ? null : spent, 0);
             }
+            Vector3 wick = lamp.position + Vector3.back * .125f;
+            Shader.SetGlobalVector(Lantern, new Vector4(wick.x, wick.y, wick.z, glow.enabled ? flame.intensity : 0));
             glow.range = flame.pointLightOuterRadius;
-            glow.intensity = flame.intensity * .62f;
+            glow.intensity = flame.intensity * 1.5f;
         }
     }
 }

@@ -7,63 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Amber
-    second: {fileID: 2100000, guid: 7276ee23aa011476586dc0ed7b40df39, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Ash
-    second: {fileID: 2100000, guid: 7e8673bef1c484a629c5ee47f9d7b1ec, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Basalt
-    second: {fileID: 2100000, guid: b4ab6803f348d4fac86a0b502cbf1543, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Cap
-    second: {fileID: 2100000, guid: fc00860b865c441a99dffe788919a07b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Fire
-    second: {fileID: 2100000, guid: 51f58c26ef35c444598f000e92849be7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Flagstone
-    second: {fileID: 2100000, guid: a4528b42276794c06b7841fe0a61e577, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Flint
-    second: {fileID: 2100000, guid: 595ca49a8a55045bab0c4ac45726a6a3, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Hide
-    second: {fileID: 2100000, guid: 7371452eee27649528ab11f79ea3511a, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Iron
-    second: {fileID: 2100000, guid: 23f0ab754c5ac4e1ea75760d91c046f5, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Moss
-    second: {fileID: 2100000, guid: 49e6e3d3b622b493790f9f28ac864da1, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Oak
-    second: {fileID: 2100000, guid: 8080627d53cf64c8394539a6426e7e18, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Slate
-    second: {fileID: 2100000, guid: dae9a528473304159878baedc9f88553, type: 2}
+      name: Crypt
+    second: {fileID: 2100000, guid: 62db629241c414ab7ad0aad16f6bf329, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
