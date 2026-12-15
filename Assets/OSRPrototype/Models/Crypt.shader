@@ -3,6 +3,7 @@ Shader "OSR/Catacomb"
     Properties
     {
         _Mineral("Mineral relief", 2D) = "gray" {}
+        _Schist("Stone fractures", 2D) = "gray" {}
         _BaseColor("Tint", Color) = (1,1,1,1)
         _Glow("Flame", Float) = 1
         _Scenery("Scenery", Float) = 1
@@ -15,9 +16,11 @@ Shader "OSR/Catacomb"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         TEXTURE2D(_Mineral);
+        TEXTURE2D(_Schist);
         SAMPLER(sampler_Mineral);
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor;
+            float4 _BoardEdges;
             float _Glow, _Scenery, _Lower;
         CBUFFER_END
         float4 _CryptFocus;
@@ -27,6 +30,7 @@ Shader "OSR/Catacomb"
             float4 pos : POSITION;
             float3 normal : NORMAL;
             half4 color : COLOR;
+            float2 anchor : TEXCOORD0;
         };
         struct Pixel
         {
@@ -37,7 +41,7 @@ Shader "OSR/Catacomb"
             float3 original : TEXCOORD3;
         };
 
-        // Move whole stones so the exposed tops retain their broken silhouettes.
+        // Sink the rock along the sightline. Retain the chipped crest above the floor.
         // The unmodified shadow pass keeps the walls solid for the lantern.
         Pixel StoneVertex(Vertex v)
         {
@@ -46,12 +50,22 @@ Shader "OSR/Catacomb"
             o.world = o.original;
             if (_Lower > 0)
             {
-                float2 delta = TransformObjectToWorld(float3(0,0,0)).xy - _CryptFocus.xy;
+                // UV0 stores offsets from cell zero in board coordinates.
+                float2 anchor = TransformObjectToWorld(float3(0,0,0)).xy + v.anchor;
+                float2 delta = anchor - _CryptFocus.xy;
                 float front = dot(delta, normalize(UNITY_MATRIX_V[2].xy));
                 float side = abs(dot(delta, UNITY_MATRIX_V[0].xy));
-                float opening = (1 - smoothstep(1.29, 2.82, side)) * smoothstep(-.32,.37,front);
-                float aboveFloor = max(.09, front * .95 - 1.40);
-                o.world.z += max(0, _Lower - aboveFloor) * opening;
+                // Open a wider view on the perimeter. Preserve side walls beside doors.
+                float2 edge = min(anchor - _BoardEdges.xy, _BoardEdges.zw - anchor);
+                float inside = smoothstep(.46, 1.64, min(edge.x, edge.y));
+                float width = lerp(2.42, .78, inside);
+                float opening = (1 - smoothstep(width, width + 1.48, side))
+                    * smoothstep(lerp(-1.48, -.82, inside), lerp(.06, .48, inside), front);
+                float exposed = max(.26, front * .84 - 1.86);
+                float sink = max(0, 3.74 - exposed) * opening;
+                // Keep relief on the rim while leaving the carvings at their original scale.
+                float crest = smoothstep(2.85, 3.55, -o.original.z);
+                o.world.z += sink + crest * (-o.original.z - 3.74) * sink * .20;
             }
             o.normal = TransformObjectToWorldNormal(v.normal);
             o.clipPos = TransformWorldToHClip(o.world);
@@ -59,10 +73,11 @@ Shader "OSR/Catacomb"
             return o;
         }
 
-        // A final view-space capsule handles door lintels, corners and overhanging rocks.
+        // A final view-space capsule handles door lintels, corners and projecting ledges.
         // All distances are in world units, independent of resolution and zoom.
         void ClearSight(Pixel i)
         {
+            if (_Lower > 0) clip(.19 - i.world.z);
             if (_Scenery < .5 || (_Lower == 0 && i.world.z >= -.012)) return;
             float3 delta = i.world - _CryptFocus.xyz;
             float3 eye = mul((float3x3)UNITY_MATRIX_V, delta);
@@ -99,7 +114,7 @@ Shader "OSR/Catacomb"
                 float3 n = normalize(i.normal);
                 float3 w = pow(abs(n), 5);
                 w /= max(.001, w.x+w.y+w.z);
-                float3 p = i.original * .42;
+                float3 p = i.world * .42;
                 float4 a = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.yz);
                 float4 b = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.xz);
                 float4 c = SAMPLE_TEXTURE2D(_Mineral, sampler_Mineral, p.xy);
@@ -110,7 +125,23 @@ Shader "OSR/Catacomb"
                 float dirt = smoothstep(.62,.85, grit.a + grit.r*.24) * (1-smoothstep(.04,.39,-i.original.z));
                 albedo = lerp(albedo, float3(.29,.175,.085), dirt*_Scenery*.84);
                 float scale = lerp(.19,1,_Scenery);
-                float2 plane = i.original.xy + i.original.z * float2(.43, .73);
+                if (_Lower > 0)
+                {
+                    // Broken vertical washes and ochre seams in cooler slate.
+                    float2 cut = abs(n.z) > .67 ? i.world.xy : float2(i.world.x + i.world.y, i.world.z);
+                    cut.x += cut.y * .17 + grit.a * .045;
+                    float4 wash = SAMPLE_TEXTURE2D(_Mineral,sampler_Mineral,cut*float2(.92,.24));
+                    float vein = wash.a + (wash.r-.5)*.24 + grit.r*.14;
+                    float4 stone = SAMPLE_TEXTURE2D(_Schist,sampler_Mineral,cut*float2(.45,.32));
+                    float rust = smoothstep(.62,.68,vein + stone.a*.1);
+                    albedo *= lerp(float3(.76,.84,.89), float3(1.035,.94,.84), rust);
+                    albedo *= .73 + .24*smoothstep(.33,.37,vein) + .28*smoothstep(.72,.76,vein);
+                    albedo *= .73 + stone.b*.31 + stone.a*.26;
+                    albedo *= 1 - stone.r*.83 + stone.g*1.72;
+                    albedo *= 1 + .48*smoothstep(.32,.68,-n.z);
+                    scale = .56;
+                }
+                float2 plane = i.world.xy + i.world.z * float2(.43, .73);
                 float4 detail = SAMPLE_TEXTURE2D(_Mineral,sampler_Mineral,plane * 1.75);
                 float mineral = smoothstep(.40,.79,grit.a + detail.r*.18);
                 albedo *= lerp(1, .49 + detail.r*1.12, scale);

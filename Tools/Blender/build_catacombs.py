@@ -2,6 +2,7 @@
 import math
 import os
 import random
+import re
 
 import bpy
 import bmesh
@@ -20,6 +21,16 @@ r = random.uniform
 pick = random.choice
 
 # Periodic mineral noise and its slopes, sampled in world space by the stone shader.
+def save_map(name,packed):
+    image = bpy.data.images.new(name,width=1024,height=1024,alpha=True)
+    image.colorspace_settings.name = 'Non-Color'
+    image.alpha_mode = 'CHANNEL_PACKED'
+    image.pixels.foreach_set(np.clip(packed,0,1).astype('f').ravel())
+    image.filepath_raw = os.path.join(folder,name+'.png')
+    image.file_format='PNG'
+    image.save()
+    bpy.data.images.remove(image)
+
 def mineral():
     rng = np.random.default_rng(591)
     def octave(n):
@@ -38,14 +49,36 @@ def mineral():
     slope = h + mid*.05 + coarse*.23
     dx,dy = [np.roll(slope,1,i)-np.roll(slope,-1,i) for i in [1,0]]
     packed = np.stack([.53+h,.5+dx*.74,.5+dy*.74,.5+coarse*.135],axis=-1)
-    image = bpy.data.images.new('Mineral',width=1024,height=1024,alpha=True)
-    image.colorspace_settings.name = 'Non-Color'
-    image.alpha_mode = 'CHANNEL_PACKED'
-    image.pixels.foreach_set(np.clip(packed,0,1).astype('f').ravel())
-    image.filepath_raw = os.path.join(folder,'Mineral.png')
-    image.file_format='PNG'
-    image.save()
-    bpy.data.images.remove(image)
+    save_map('Mineral',packed)
+
+    # Fracture lines between distorted mineral grains. Pack dark seams,
+    # pale chipped edges and two scales of broken pigment for the wall faces.
+    y,x = np.mgrid[:1024,:1024]/1024
+    def flakes(u,v,n):
+        sites = rng.uniform(.03,.97,(n,n,2))
+        u,v = u*n,v*n
+        i,j = np.floor(u).astype(int),np.floor(v).astype(int)
+        first = second = np.full_like(u,100)
+        tone = np.zeros_like(u)
+        for dx in [-1,0,1]:
+            for dy in [-1,0,1]:
+                a,b = i+dx,j+dy
+                sx,sy = sites[a%n,b%n].transpose(2,0,1)
+                d = (u-a-sx)**2+(v-b-sy)**2
+                tone = np.where(d<first,sx,tone)
+                second = np.minimum(second,np.maximum(first,d))
+                first = np.minimum(first,d)
+        return np.sqrt(second)-np.sqrt(first),tone
+    warp = (octave(8)*.009+octave(24)*.004+octave(64)*.0015+fine*.00054)
+    seam,face = flakes(x+warp,y+np.roll(warp,201,1),7)
+    edge,flake = flakes(x+warp*.45,y+warp*.28,24)
+    wear = np.clip(.46+coarse*.29+mid*.086,0,1)
+    crack = np.clip(1.7-seam*46,0,1)*wear
+    lip = np.clip(1.4-abs(seam-.059)*38,0,1)*wear*flake
+    lip += np.clip(1-edge*16,0,1)*np.clip(mid*.51,0,1)
+    save_map('Schist',np.stack([crack,lip,face,flake],axis=-1))
+
+
 mineral()
 
 # All pieces share a palette painted on the mesh. Alpha marks luminous surfaces.
@@ -177,50 +210,132 @@ for i in range(6):
     block(floor[i],(0,0,-.077),(.501,.501,.152),r(.004,.008),wear=1.1)
     module('Floor'+str(i))
 
-# Chipped monoliths with occasional recessed ossuaries.
-for i in range(8):
-    h=r(2.15,2.78)
-    block(pick(dark),(0,0,.082),(.522,.526,.185),.014,wear=.8)
-    block(pick(rock),(0,0,.213),(.54,.54,.088),.014,wear=.7)
-    base=.25
-    for level,top in enumerate([.85,1.5,h-.21]):
-        mid=(top+base)/2
-        if (i in [2,6] and level==1) or (i in [4,6] and level==2):
-            block('322e29',(0,.058,mid),(.51,.39,top-base),.012,wear=1)
-            for x in [-.213,.213]:
-                block(pick(rock),(x,-.185,mid),(.093,.17,top-base),.011,wear=1)
-            for z in [base+.079,top-.084]:
-                block(pick(rock),(0,-.19,z),(.345,.17,.17),.012,wear=1)
-            block('1a1614',(0,-.153,mid),(.34,.04,top-base-.26),.005)
-            block(pick(rock),(0,-.26,base+.14),(.411,.11,.07),.01,wear=.8)
-            for x in [-.076,.067]:
-                skull(x,-.226,base+.175,r(.8,1))
-            if i==6:
-                skull(.005,-.199,base+.274,.91)
-        else:
-            block(pick(rock),(0,0,mid),(.509,r(.495,.536),top-base+.01),.014 if level<2 else .022,wear=1)
-        base=top
-    block(pick(rock),(0,0,h-.108),(.522,.553,.226),.027,(r(-5,5),r(-8,8),0),1.1)
-    if i%2==0:
-        stones(0,0,h,14,.19)
-    for j in range(3+i%3):
-        z=r(.4,h-.11)
-        x=pick([-.229,.229])
-        block(pick(rock),(x,-.249,z),(.054,.045,r(.078,.336)),.01,(r(-6,6),r(-8,8),r(-12,12)),1)
-    module('Wall'+str(i))
+def wall_cells():
+    # Match the named tilemap even when Unity changes the order of scene objects.
+    with open('Assets/Scenes/OSRPrototype.unity', encoding='utf8') as file:
+        objects = file.read().split('--- !u!')
+    wall = next(obj for obj in objects if '\n  m_Name: Walls\n' in obj)
+    owner = wall.split('&', 1)[1].splitlines()[0]
+    tiles = next(obj for obj in objects if '  m_Tiles:' in obj and
+                 'm_GameObject: {fileID: '+owner+'}' in obj)
+    cells = re.findall(r'first: {x: (-?\d+), y: (-?\d+), z: 0}', tiles)
+    if not cells:
+        raise ValueError('Missing wall cells in OSRPrototype')
+    return sorted((int(x),int(y)) for x,y in cells)
 
-for i in range(5):
-    h=r(2.5,4.2)
-    rings(pick(dark+rock),(0,0,0),[(-.21,.69,.65),(.49,.74,.67),
-          (h*.59,.60,.59,.04,.05),(h-.19,.52,.45,.17,.01),
-          (h,.35,.29,.12,.04)],9,(r(-9,9),r(-7,7),r(-40,40)),.29)
-    for j in range(7):
-        x,y=r(-.53,.53),r(-.6,.6)
-        height=r(.36,h)
-        rings(pick(rock+dark),(x,y,0),[(-.1,.32,.27),(height*.65,.31,.29),
-              (height,.12,.18,.1,-.08)],6,noise=.29)
-    module('Crag'+str(i))
 
+def carve_walls():
+    # A shared lattice along the exposed contours, with no faces between tiles.
+    from mathutils.noise import noise
+    from collections import defaultdict
+    steps = 4
+    caps, edges = [], {}
+    for x,y in wall_cells():
+        for i in range(steps):
+            for j in range(steps):
+                u,v = x*steps+i-steps//2, y*steps+j-steps//2
+                quad = [(u,v),(u+1,v),(u+1,v+1),(u,v+1)]
+                caps.append(quad)
+                for a,b in zip(quad,quad[1:]+quad[:1]):
+                    if (b,a) in edges:
+                        del edges[b,a]
+                    else:
+                        edges[a,b] = Vector((b[1]-a[1],a[0]-b[0]))
+    normals = defaultdict(lambda: Vector((0,0)))
+    for (a,b),normal in edges.items():
+        normals[a] += normal
+        normals[b] += normal
+
+    # South-facing ossuaries. Coordinates in eighths of a metre and profile rows.
+    niches = [(-33,-27,-2,5), (-26,-20,-2,8), (-15,-8,22,6),
+              (-6,0,22,6), (19,26,22,8), (34,40,22,5)]
+    levels = [-.21,.04,.16,.34,.58,.79,.96,1.19,1.42,1.6,1.81,2.06,
+              2.32,2.61,2.81,3.04,3.25,3.49,3.65,3.74]
+    last = len(levels)-1
+    cache = {}
+    def vertex(key,level):
+        if (key,level) in cache:
+            return cache[key,level]
+        u,v = key
+        x,y = u*.125,v*.125
+        h = levels[level]
+        # Sheared vertical cleavage planes, broad folds and a chipped lip.
+        fold = noise((x*1.6+h*.27,y*1.6-h*.31,h*.68))
+        seam = noise((x*4.3-h*.52,y*4.3+h*.8,h*1.36))
+        chip = noise((x*8,y*8,h*6))
+        relief = .087*fold + .077*abs(seam) + chip*.028
+        relief += .047*max(0,1-h*2) - [.064,.018,0][min(2,last-level)]
+        normal = normals[key].normalized()
+        dx,dy = normal * relief
+        if normal.x == 0: dx += r(-.024,.024)
+        if normal.y == 0: dy += r(-.024,.024)
+        crest = noise((x*.97,y*.97,4.7))*.43 + noise((x*3,y*3,2.3))*.11
+        z = h + crest*max(0,(h-1.85)/1.89) + r(-.032,.032)
+        tone = 111 + fold*29 + seam*13 + abs(seam)*14 + chip*8
+        if level == last:
+            tone += 22
+        for left,right,row,sill in niches:
+            if row != v or not left <= u <= right or not sill <= level <= sill+3:
+                continue
+            z = levels[level] + r(-.009,.009)
+            if left < u < right and sill < level < sill+3:
+                dy = .22 + chip*.027
+                z += -.13 if level == sill+1 else .13
+                tone *= .31
+            else:
+                dy = -.042 + chip*.02
+        index = len(verts)
+        cache[key,level] = index
+        verts.append((x+dx,y+dy,z))
+        colors.append(bytes((int(tone*1.04),int(tone),int(tone*.91))).hex())
+        return index
+
+    for a,b in edges:
+        for i in range(last):
+            faces.append((vertex(a,i),vertex(b,i),vertex(b,i+1),vertex(a,i+1)))
+    for quad in caps:
+        faces.append(tuple(vertex(p,last) for p in quad))
+        faces.append(tuple(vertex(p,0) for p in reversed(quad)))
+
+    for left,right,row,sill in niches:
+        center,y,z = (left+right)/16,row/8,levels[sill]
+        block('716858',(center,y,z),((right-left)*.119,.21,.062),.012,wear=1)
+        for offset in [-.15,.011,.158]:
+            skull(center+offset,y+.018,z+.031,r(.78,1.04))
+        skull(center+.076,y+.044,z+.146,.88)
+    # UV0 carries planar cutaway anchors. Move adjacent niches as one rigid
+    # surface. Sample narrow partitions along the spine to avoid twisting.
+    def anchor(x,y):
+        if -4.5 < x < -2 and -.5 < y < 2:
+            t = max(0,min(1,(y-.35)/1.17))
+            return (-3.25 + .75*t, y*t)
+        if y > 2.45:
+            for left,right,row,sill in niches:
+                if row != 22:
+                    continue
+                center = (left+right)/16
+                gap = abs(x-center) - (right-left)/16
+                if gap < .42:
+                    t = max(0,gap/.42)
+                    return (center + (x-center)*t, 3+(y-3)*t)
+        for spine in [1,3.5]:
+            if abs(x-spine) < .43:
+                t = max(0,min(1,(abs(y+.25)-2.28)/.84))
+                return (spine+(x-spine)*t,y)
+        return (x,y)
+
+    anchors = [anchor(v[0],v[1]) for v in verts]
+    for (key,level),index in cache.items():
+        anchors[index] = anchor(key[0]*.125,key[1]*.125)
+    mesh = finish('WallShell',(0,-6,0)).data
+    uv = mesh.uv_layers.new(name='Cutaway')
+    for loop in mesh.loops:
+        uv.data[loop.index].uv = anchors[loop.vertex_index]
+
+carve_walls()
+
+# Keep other props stable when editing the wall contours.
+random.seed(317)
 for x in [-.685,.685]:
     for z,w,h in [(.127,.22,.25),(.32,.204,.14),(.85,.18,.95),(1.4,.23,.17)]:
         block(pick(rock),(x,0,z),(w,.52,h),.014,wear=.65)

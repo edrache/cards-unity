@@ -96,75 +96,37 @@ namespace OsrDungeon
         {
             var field = new GameObject("Masonry").transform;
             field.SetParent(transform, false);
-            var properties = new MaterialPropertyBlock();
             var bounds = floor.cellBounds;
-
-            // Leave each wall pivot intact for the view-dependent cutaway.
-            void Obstacle(string part, Vector3 position, float angle, float heightScale)
-            {
-                Transform stone = Place(part, field);
-                stone.SetPositionAndRotation(position, Quaternion.AngleAxis(angle, Vector3.forward) * Upright);
-                stone.localScale = new Vector3(1, heightScale, 1);
-                var mesh = stone.GetComponent<Renderer>();
-                properties.SetFloat("_Lower", mesh.bounds.size.z);
-                mesh.SetPropertyBlock(properties);
-            }
-
-            foreach (var cell in bounds.allPositionsWithin)
-            {
-                if (!floor.HasTile(cell))
-                    continue;
-
-                Vector3 center = floor.GetCellCenterWorld(cell);
-                uint hash = DungeonTerrainTile.HashPosition(cell, 42);
-                if (walls.HasTile(cell))
-                {
-                    bool eastFace = !walls.HasTile(cell + Vector3Int.left) && walls.HasTile(cell + Vector3Int.up);
-                    float rotation = eastFace ? 90 : 180;
-                    int variant = (int)(hash % 8);
-                    if (cell.y == 0 && cell.x >= -8 && cell.x <= -5)
-                        variant = cell.x switch { -8 => 2, -7 => 5, -6 => 6, _ => 1 };
-                    Obstacle("Wall" + variant, center, rotation, .83f + (hash >> 12) % 27 * .01f);
-                    if (hash % 3 == 0)
-                    {
-                        Vector3 edge = eastFace ? Vector3.left : Vector3.down;
-                        if (!walls.HasTile(cell + Vector3Int.RoundToInt(edge)))
-                        {
-                            var chips = Place("Rubble", field);
-                            chips.SetPositionAndRotation(center + edge * .33f, Quaternion.AngleAxis(rotation, Vector3.forward) * Upright);
-                        }
-                    }
-                }
-            }
+            // Undo the kit's XY flip and align the Blender contours to the cell origin.
+            var shell = Place("WallShell", field);
+            shell.SetPositionAndRotation(walls.GetCellCenterWorld(Vector3Int.zero),
+                Quaternion.AngleAxis(180f, Vector3.forward) * Upright);
+            var properties = new MaterialPropertyBlock();
+            properties.SetFloat("_Lower", 1f);
+            Vector3 min = floor.CellToWorld(bounds.min);
+            Vector3 max = floor.CellToWorld(bounds.max);
+            properties.SetVector("_BoardEdges", new Vector4(min.x, min.y, max.x, max.y));
+            shell.GetComponent<Renderer>().SetPropertyBlock(properties);
 
             // Lay staggered courses of flagstones across the prototype's continuous floor.
             var pavement = new GameObject("Flagstones");
             pavement.transform.SetParent(field, false);
-            Vector3 start = floor.CellToWorld(bounds.min);
-            Vector3 end = floor.CellToWorld(bounds.max);
+            Vector3 start = min + new Vector3(.18f, .18f);
+            Vector3 end = max - new Vector3(.18f, .18f);
             var rng = new System.Random(287);
             for (float y = start.y; y < end.y; y += .343f)
             {
+                float depth = Mathf.Min(.343f, end.y - y);
                 for (float x = start.x; x < end.x; )
                 {
-                    float width = .34f + rng.Next(8) * .047f;
+                    float width = Mathf.Min(.34f + rng.Next(8) * .047f, end.x - x);
                     var slab = Place("Floor" + rng.Next(6), pavement.transform);
-                    slab.localScale = new Vector3(width * 2, 1f, .686f);
-                    slab.position = new Vector3(x + width * .5f, y + .1715f, 0);
+                    slab.localScale = new Vector3(width * 2, 1f, depth * 2);
+                    slab.position = new Vector3(x + width * .5f, y + depth * .5f, 0);
                     x += width;
                 }
             }
             StaticBatchingUtility.Combine(pavement);
-
-            for (int y = bounds.yMin - 8; y <= bounds.yMax + 7; y += 2)
-            for (int x = bounds.xMin - 8; x <= bounds.xMax + 7; x += 2)
-            {
-                if (x >= bounds.xMin - 1 && x <= bounds.xMax && y >= bounds.yMin - 1 && y <= bounds.yMax)
-                    continue;
-                var cell = new Vector3Int(x, y, 0);
-                uint hash = DungeonTerrainTile.HashPosition(cell, 197);
-                Obstacle("Crag" + hash % 5, floor.GetCellCenterWorld(cell), hash % 360, .87f + (hash >> 9) % 36 * .01f);
-            }
         }
 
         private void DressCrypt()
@@ -179,7 +141,7 @@ namespace OsrDungeon
             void Candles(float x, float y)
             {
                 Prop("Candles", x, y);
-                Point("Votive", x, y, .26f, 1.42f, .58f, new Color(1f, .59f, .27f));
+                AddLight("Votive", x, y, .26f, 1.42f, .58f, new Color(1f, .59f, .27f));
             }
 
             Prop("Barrel0", -2.72f, -.315f, 33);
@@ -215,7 +177,19 @@ namespace OsrDungeon
             var shafts = new[] { new Vector4(-4.58f, .28f, .93f, 1.26f),
                 new Vector4(-.71f, 2.19f, 1.10f, 1.16f), new Vector4(3.85f, -2.44f, .89f, .77f) };
             foreach (Vector4 shaft in shafts)
-                Point("Fissure", shaft.x, shaft.y, 1.95f, 3.27f, 8.9f * shaft.w, ice);
+            {
+                // One shadow projection per skylight keeps the lantern shadows sharp.
+                const float height = 3.5f;
+                var light = AddLight("Fissure", shaft.x + height * .10f, shaft.y + height * .18f,
+                    height, 5.3f, 31f * shaft.w, ice);
+                light.type = LightType.Spot;
+                light.transform.rotation = Quaternion.LookRotation(new Vector3(-.10f, -.18f, 1f));
+                light.spotAngle = 78f;
+                light.innerSpotAngle = 29f;
+                light.shadows = LightShadows.Soft;
+                light.shadowBias = .035f;
+                light.shadowNormalBias = .12f;
+            }
             SetAtmosphere(shafts);
         }
 
@@ -250,7 +224,7 @@ namespace OsrDungeon
             grain.response.Override(.5f);
         }
 
-        private void Point(string label, float x, float y, float height, float range, float intensity, Color color)
+        private Light AddLight(string label, float x, float y, float height, float range, float intensity, Color color)
         {
             var light = new GameObject(label).AddComponent<Light>();
             light.transform.SetParent(transform, false);
@@ -259,6 +233,7 @@ namespace OsrDungeon
             light.color = color;
             light.range = range;
             light.intensity = intensity;
+            return light;
         }
 
         private void LateUpdate()
