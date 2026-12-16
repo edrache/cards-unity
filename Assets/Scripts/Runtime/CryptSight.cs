@@ -4,16 +4,16 @@ using UnityEngine.Tilemaps;
 
 namespace OsrDungeon
 {
-    /// <summary>Opaque footprints on the prototype's XY board, independent of the camera cutaway.</summary>
+    /// <summary>Opaque footprints on the prototype's XY board.</summary>
     internal sealed class CryptSight
     {
         private static readonly int Footprints = Shader.PropertyToID("_SightRects");
+        private static readonly int WallCount = Shader.PropertyToID("_SightWallCount");
         private static readonly int Count = Shader.PropertyToID("_SightCount");
-        private readonly Vector4[] rects = new Vector4[32]; // Matches Crypt.shader
-        private readonly List<Collider2D> gates = new();
-        private readonly int wallCount;
-
-        public System.ReadOnlySpan<Vector4> Walls => new(rects, 0, wallCount);
+        private readonly SightSectors<Vector4> masonry = new();
+        private readonly SightSectors<Collider2D> gates = new();
+        private Texture2D data;
+        private int uploadedCount = -1;
 
         public CryptSight(Tilemap walls)
         {
@@ -48,31 +48,75 @@ namespace OsrDungeon
 
                 Vector3 min = walls.CellToWorld(cell);
                 Vector3 max = walls.CellToWorld(cell + new Vector3Int(width, height));
-                rects[wallCount++] = new Vector4(min.x, min.y, max.x, max.y);
+                masonry.Add(new Vector4(min.x, min.y, max.x, max.y), min.x, min.y, max.x, max.y);
             }
         }
 
-        public void AddGate(Collider2D gate) => gates.Add(gate);
-
-        public void Publish()
+        public void AddGate(Collider2D gate)
         {
-            int count = wallCount;
-            foreach (var gate in gates)
-            {
-                if (!gate || !gate.isActiveAndEnabled)
-                    continue;
+            // Door leaves and the grate have fixed sockets but can start inactive (empty bounds).
+            var p = gate.transform.TransformPoint(gate.offset);
+            float reach = gate is BoxCollider2D box
+                ? Vector2.Scale(box.size, box.transform.lossyScale).magnitude * .5f : 2f;
+            gates.Add(gate, p.x - reach, p.y - reach, p.x + reach, p.y + reach);
+        }
 
-                // The collider covers the threshold. Sight stops at the actual leaf or bars.
-                Bounds bounds = gate.bounds;
-                // Overlap the jambs slightly to close floating-point gaps at tile corners.
-                Vector3 half = bounds.extents + Vector3.one * .001f;
+        public void Publish(Vector2 focus, Camera view)
+        {
+            // Include the ray origins, the entire visible board and the shader's 1.52 m feather.
+            // Recompute even after a camera snap or a change in zoom or aspect.
+            var bounds = new Bounds(focus, Vector3.zero);
+            for (int i = 0; i < 4; i++)
+            {
+                Ray ray = view.ViewportPointToRay(new Vector3(i & 1, i >> 1));
+                bounds.Encapsulate(ray.GetPoint((.6f - ray.origin.z) / ray.direction.z));
+                bounds.Encapsulate(ray.GetPoint((-3.5f - ray.origin.z) / ray.direction.z));
+            }
+            bounds.Expand(3.2f);
+            Vector2 min = bounds.min, max = bounds.max;
+            bool dirty = masonry.Select(min.x, min.y, max.x, max.y);
+            gates.Select(min.x, min.y, max.x, max.y);
+            int wallCount = masonry.Selected.Count;
+            int capacity = wallCount + gates.Selected.Count;
+            // A float texel per rectangle keeps shader model 3.5, including mobile.
+            if (!data || capacity > data.width * data.height)
+            {
+                if (data) Object.Destroy(data);
+                int rows = Mathf.NextPowerOfTwo(Mathf.Max(1, (capacity + 255) / 256));
+                data = new Texture2D(256, rows, TextureFormat.RGBAFloat, false, true)
+                    { name = "Local sight footprints", filterMode = FilterMode.Point };
+                dirty = true;
+            }
+            var rects = data.GetRawTextureData<Vector4>();
+            if (dirty)
+                for (int i = 0; i < wallCount; i++) rects[i] = masonry.Selected[i];
+            int count = wallCount;
+            for (int i = 0; i < gates.Selected.Count; i++)
+            {
+                Collider2D gate = gates.Selected[i];
+                if (!gate || !gate.isActiveAndEnabled) continue;
+                Bounds footprint = gate.bounds;
+                Vector3 half = footprint.extents + Vector3.one * .001f;
                 if (half.x < half.y) half.x = .01f;
                 else half.y = .01f;
-                Vector3 p = bounds.center;
-                rects[count++] = new Vector4(p.x - half.x, p.y - half.y, p.x + half.x, p.y + half.y);
+                Vector3 p = footprint.center;
+                var box = new Vector4(p.x - half.x, p.y - half.y, p.x + half.x, p.y + half.y);
+                if (!rects[count].Equals(box)) dirty = true;
+                rects[count++] = box;
             }
-            Shader.SetGlobalVectorArray(Footprints, rects);
+            if (dirty || count != uploadedCount)
+            {
+                data.Apply(false, false);
+                uploadedCount = count;
+            }
+            Shader.SetGlobalTexture(Footprints, data);
+            Shader.SetGlobalInteger(WallCount, wallCount);
             Shader.SetGlobalInteger(Count, count);
+        }
+
+        public void Release()
+        {
+            if (data) Object.Destroy(data);
         }
     }
 }

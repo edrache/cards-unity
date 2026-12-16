@@ -47,10 +47,19 @@ namespace OsrDungeon
             restSize = pole.size;
         }
 
-        public void Preview(DelverAim.PoleContact hit)
+        private static void PlaceRing(Transform ring, DelverAim.PoleContact hit)
         {
-            previewRing.transform.position = hit.Point + hit.Normal * 0.012f;
-            previewRing.color = hit.HitSolid ? wallColor : floorColor;
+            Vector3 normal = hit.Normal;
+            Quaternion rotation = hit.Position.z < 0 && hit.HitSolid && normal.sqrMagnitude > .5f
+                ? Quaternion.FromToRotation(Vector3.back, normal)
+                : Quaternion.identity;
+            ring.SetPositionAndRotation(hit.Position + normal * .012f, rotation);
+        }
+
+        public void Preview(DelverAim.PoleContact hit, bool pressing)
+        {
+            PlaceRing(previewRing.transform, hit);
+            previewRing.color = pressing ? trapColor : hit.HitSolid ? wallColor : floorColor;
             previewRing.enabled = true;
         }
 
@@ -62,7 +71,7 @@ namespace OsrDungeon
         public void Strike(DelverAim.PoleContact hit, PoleTone tone)
         {
             impactPoint = hit.Point;
-            impactRing.transform.position = hit.Point + hit.Normal * 0.012f;
+            PlaceRing(impactRing.transform, hit);
             switch (tone)
             {
                 case PoleTone.Wall:

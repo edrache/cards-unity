@@ -110,11 +110,10 @@ namespace OsrDungeon
         [SerializeField, Min(0.05f)] private float tapDuration = 0.2f;
         [SerializeField, Min(0.5f)] private float searchRadius = 2f;
 
-        [Header("Pointer")]
-        [Tooltip("How far the pointer may move from the delver with empty hands (world units).")]
-        [SerializeField, Min(0.1f)] private float pointerRange = 1.45f;
-        [Tooltip("Pointer movement per pixel of mouse movement, relative to the screen.")]
-        [SerializeField, Min(0.05f)] private float pointerSensitivity = 1f;
+        // Preserve the serialized settings of the old relative pointer on existing profiles.
+        [SerializeField, HideInInspector] private float pointerRange = 1.45f;
+        [SerializeField, HideInInspector] private float pointerSensitivity = 1f;
+        [SerializeField, HideInInspector] private float pointerTurnSpeed;
 
         [Header("Tracks")]
         [SerializeField] private FootKind foot = FootKind.Boot;
@@ -194,6 +193,7 @@ namespace OsrDungeon
 
         public float PointerRange => pointerRange;
         public float PointerSensitivity => pointerSensitivity;
+        public float PointerTurnSpeed => pointerTurnSpeed;
 
         public FootKind Foot => foot;
         public float StrideLength => strideLength;

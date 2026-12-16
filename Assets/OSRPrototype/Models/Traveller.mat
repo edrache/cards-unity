@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Glow: 1
-    - _Lower: 0
+    - _Wall: 0
     - _Scenery: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

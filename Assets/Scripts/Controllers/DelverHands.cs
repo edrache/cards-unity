@@ -28,6 +28,7 @@ namespace OsrDungeon
 
         private readonly Collider2D[] poleTouches = new Collider2D[8];
         private DelverAim aim;
+        private Delver3D traveller;
         private DelverFall fall;
         private DelverHold hold;
         private DelverTeleport teleport;
@@ -38,6 +39,8 @@ namespace OsrDungeon
         private InputAction lanternAction;
         private InputAction probeAction;
         private InputAction throwAction;
+        private InputDevice probeDevice;
+        private bool mouseThrow;
         private Rigidbody2D body;
         private Vector3 lanternGrip;
         private string lanternBinding;
@@ -55,7 +58,7 @@ namespace OsrDungeon
 
         internal Transform LoosePole => loosePole.transform;
         internal event System.Action PolePickedUp;
-        internal event System.Action<Vector2> PoleProbed;
+        internal event System.Action<Vector3> PoleProbed;
 
         public bool HoldsLantern { get; private set; } = true;
         public bool HoldsPole { get; private set; }
@@ -70,7 +73,10 @@ namespace OsrDungeon
         // Elements disable themselves when their profile is missing; treat them as absent.
         private bool PlateActive => trap != null && trap.isActiveAndEnabled;
         private static bool IsActive(Behaviour element) => element != null && element.isActiveAndEnabled;
-        private float PoleRange => PlateActive ? trap.ProbeRange : profile.PoleRange;
+        internal float PoleLength => poleOnFloor.size.x;
+        internal float PickupGripLimit => DelverRig.PickupLimit(PoleLength, traveller.Proportions.bodyScale);
+        internal float PoleRange => aim.Uses3DView ? DelverRig.MaxExtension(PoleLength) + traveller.ArmReach
+            : PlateActive ? trap.ProbeRange : profile.PoleRange;
 
         private void Awake()
         {
@@ -85,6 +91,7 @@ namespace OsrDungeon
             TryGetComponent(out hold);
             TryGetComponent(out teleport);
             aim = GetComponent<DelverAim>();
+            TryGetComponent(out traveller);
             poleOnFloor = loosePole.GetComponent<SpriteRenderer>();
             poleInHand = carriedPole.GetComponent<SpriteRenderer>();
             lanternGrip = lantern.localPosition;
@@ -101,6 +108,9 @@ namespace OsrDungeon
             lanternAction = actions.FindAction("Player/Lantern", throwIfNotFound: true).Clone();
             probeAction = actions.FindAction("Player/Probe", throwIfNotFound: true).Clone();
             throwAction = actions.FindAction("Player/Throw", throwIfNotFound: true).Clone();
+            // A quick click can release activeControl before Update checks the UI.
+            probeAction.performed += context => probeDevice = context.control.device;
+            throwAction.performed += context => mouseThrow = context.control.device is Mouse;
             lanternBinding = ReadBindings(lanternAction);
             probeBinding = ReadBindings(probeAction);
             InputAction interact = actions.FindAction("Player/Interact", throwIfNotFound: true);
@@ -176,25 +186,20 @@ namespace OsrDungeon
             if (lanternAction.WasPressedThisFrame())
                 ToggleLantern();
 
-            if (throwAction.WasPressedThisFrame()
-                && !(throwAction.activeControl?.device is Mouse && !aim.Captured))
-                ThrowLantern(throwAction.activeControl?.device is Mouse);
+            if (throwAction.WasPressedThisFrame() && (!mouseThrow || aim.PointerInWorld))
+                ThrowLantern(mouseThrow);
 
             // A lantern on the floor is an open flame: oil that reaches it catches.
             if (fire != null && !HoldsLantern && !LanternInFlight)
                 fire.TryIgnite(lantern.position);
 
-            // The pointer may reach as far as the pole does.
-            if (HoldsPole)
-                aim.RequestRange(PoleRange);
-
             // While the lantern is held the right mouse button throws it; the pole is probed with the key.
-            bool mouseProbe = probeAction.activeControl?.device is Mouse;
+            bool mouseProbe = probeDevice is Mouse;
             if (probeAction.WasPressedThisFrame()
-                && !(mouseProbe && (!aim.Captured || lanternHeldAtStart || HoldsLantern)))
+                && !(mouseProbe && (!aim.PointerInWorld || lanternHeldAtStart || HoldsLantern)))
             {
-                if (PlateActive && (probeAction.activeControl?.device is Gamepad || !aim.HasPointer))
-                    UsePole(trap.transform.position);
+                if (PlateActive && (probeDevice is Gamepad || !aim.HasPointer))
+                    UsePole(aim.GetPoleContact(trap.transform.position, PoleRange));
                 else
                     UsePoleAtPointer();
             }
@@ -212,14 +217,14 @@ namespace OsrDungeon
             if (!HoldsPole && loosePole.activeInHierarchy && OverPole(pointer))
             {
                 bool reach = CanPickUpPole();
-                if (reach || aim.Orbit == null || aim.HasClearPath(loosePole.transform.position))
+                if (reach || !aim.Uses3DView || aim.HasClearPath(loosePole.transform.position))
                     reticle.Offer(reach ? $"{pointerInteract}  Pick up the pole" : "Ten-foot pole\nToo far to reach",
                         reach, PointerReticle.PriorityTarget);
             }
             else if (!HoldsLantern && !LanternInFlight && ((Vector2)lantern.position - pointer).sqrMagnitude < 0.3f * 0.3f)
             {
                 bool reach = aim.CanReach(lantern.position, profile.PickupRange);
-                if (reach || aim.Orbit == null || aim.HasClearPath(lantern.position))
+                if (reach || !aim.Uses3DView || aim.HasClearPath(lantern.position))
                     reticle.Offer(reach ? $"{pointerLantern}  Pick up the {hud.LightNoun}" : $"{hud.LightName}\nToo far to reach",
                         reach, PointerReticle.PriorityTarget);
             }
@@ -230,11 +235,10 @@ namespace OsrDungeon
                     reticle.Offer($"{pointerInteract}  Step over the wire", true, PointerReticle.PriorityTarget);
             }
 
-            if (HoldsLantern)
+            if (aim.PressingPole)
+                reticle.Offer("Pressing", true, PointerReticle.PriorityAmbient);
+            else if (HoldsLantern && !HoldsPole)
                 reticle.Offer($"{pointerThrow}  Throw the {hud.LightNoun}", true, PointerReticle.PriorityAmbient);
-
-            if (HoldsPole)
-                reticle.Offer($"{(HoldsLantern ? keyProbe : pointerProbe)}  Probe with the pole", true, PointerReticle.PriorityAmbient);
         }
 
         public bool TryPickUpPole(bool requireAim)
@@ -250,7 +254,8 @@ namespace OsrDungeon
             loosePole.SetActive(false);
             carriedPole.SetActive(true);
             PolePickedUp?.Invoke();
-            ShowFeedback(aim.Orbit != null ? "Pole held in both hands." : "Pole equipped in right hand.");
+            ShowFeedback(aim.HasPointer ? $"LMB / {(HoldsLantern ? keyProbe : pointerProbe)}  Tap · Hold LMB to press"
+                : aim.Uses3DView ? "Pole held in both hands." : "Pole equipped in right hand.");
             if (jammedIn != null)
             {
                 // Pulling the pole out of the hinge re-arms the lid, even under the delver's feet.
@@ -396,8 +401,8 @@ namespace OsrDungeon
         internal void AlignPole(float prone)
         {
             Vector2 origin = carriedPole.transform.parent.position;
-            Vector2 target = aim.HasPointer ? aim.PointerWorld : body.position + aim.Facing * 1.35f;
-            Vector2 tip = aim.GetPoleContact(target, PoleRange).Point;
+            Vector2 tip = aim.HasPointer ? aim.Contact.Point
+                : aim.GetPoleContact(body.position + aim.Facing * 1.35f, PoleRange).Point;
             Vector2 axis = tip - origin;
             Vector2 resting = Quaternion.Euler(0, 0, -52f) * aim.Facing;
             axis = Vector2.Lerp(axis, resting * .86f, prone);
@@ -418,23 +423,29 @@ namespace OsrDungeon
         public void PreviewPole(bool visible)
         {
             if (visible && HoldsPole && aim.HasPointer)
-                poleFeedback.Preview(aim.GetPoleContact(aim.PointerWorld, PoleRange));
+                poleFeedback.Preview(aim.Contact, aim.PressingPole);
             else
                 poleFeedback.HidePreview();
         }
 
-        public void UsePoleAtPointer()
+        public void UsePoleAtPointer(bool press = false)
         {
-            UsePole(aim.PointerWorld);
+            if (aim.Uses3DView && aim.HasPointer)
+            {
+                aim.RequestTap(press);
+                return;
+            }
+            UsePole(aim.Contact);
+            if (press)
+                aim.BeginPolePress();
         }
 
-        private void UsePole(Vector2 requestedPoint)
+        internal void UsePole(DelverAim.PoleContact hit)
         {
             if (!HoldsPole)
                 return;
 
-            DelverAim.PoleContact hit = aim.GetPoleContact(requestedPoint, PoleRange);
-            PoleProbed?.Invoke(hit.Point);
+            PoleProbed?.Invoke(hit.Position);
             aim.Reach(0.29f);
             if (!hit.HitSolid && TryCutTripwire(hit))
                 return;
@@ -508,6 +519,7 @@ namespace OsrDungeon
         /// <summary>The pole stays wedged in the hinge; it is picked up again like a pole lying on the floor.</summary>
         private void JamPole(Trapdoor trapdoor)
         {
+            aim.EndPolePress();
             HoldsPole = false;
             carriedPole.SetActive(false);
             Transform socket = trapdoor.PoleSocket != null ? trapdoor.PoleSocket : trapdoor.transform;
@@ -539,7 +551,7 @@ namespace OsrDungeon
                 return "The plate dropped a grate. Take the passage to the south.";
 
             if (HoldsPole && trap.State == PressurePlateTrap.TrapState.Armed
-                && trap.IsWithinProbeRange(body.position) && aim.CanReach(trap.transform.position, PoleRange))
+                && aim.CanReach(trap.transform.position, PoleRange))
                 return $"Aim at the plate and use LMB / {probeBinding}";
 
             if (!HoldsLantern && aim.CanReach(lantern.position, profile.PickupRange))
@@ -567,7 +579,7 @@ namespace OsrDungeon
 
         private bool OverPole(Vector2 pointer)
         {
-            if (aim.Orbit == null)
+            if (!aim.Uses3DView)
                 return poleOnFloor.bounds.Contains(new Vector3(pointer.x, pointer.y, poleOnFloor.bounds.center.z));
             Vector2 local = loosePole.transform.InverseTransformPoint(pointer);
             return Mathf.Abs(local.x) <= poleOnFloor.size.x * .5f && Mathf.Abs(local.y) <= poleOnFloor.size.y * .5f;
@@ -576,11 +588,11 @@ namespace OsrDungeon
         private bool CanPickUpPole()
         {
             Vector2 point = loosePole.transform.position;
-            if (aim.Orbit != null)
+            if (aim.Uses3DView)
             {
                 // Both hands need room on the shaft, even at the ends.
                 Vector2 axis = loosePole.transform.right;
-                float limit = poleOnFloor.size.x * .5f - .25f;
+                float limit = PickupGripLimit;
                 point += axis * Mathf.Clamp(Vector2.Dot(body.position - point, axis), -limit, limit);
             }
             return aim.CanReach(point, profile.PickupRange);

@@ -6,24 +6,21 @@ using UnityEngine.UI;
 
 namespace OsrDungeon
 {
-    /// <summary>
-    /// Where the delver's hands point. The mouse is captured and drives a virtual pointer that moves with
-    /// the delver and never leaves the hands' reach. Escape frees the system cursor for the interface;
-    /// a click outside the interface captures it again.
-    /// </summary>
+    /// <summary>The mouse selects a point on the board. Only the pole's contact is limited by reach.</summary>
     [DefaultExecutionOrder(-50)]
     [RequireComponent(typeof(Rigidbody2D))]
     public sealed class DelverAim : MonoBehaviour
     {
         public readonly struct PoleContact
         {
-            public readonly Vector2 Point;
-            public readonly Vector2 Normal;
+            public readonly Vector3 Position;
+            public Vector2 Point => Position;
+            public readonly Vector3 Normal;
             public readonly bool HitSolid;
 
-            public PoleContact(Vector2 point, Vector2 normal, bool hitSolid)
+            public PoleContact(Vector3 point, Vector3 normal, bool hitSolid)
             {
-                Point = point;
+                Position = point;
                 Normal = normal;
                 HitSolid = hitSolid;
             }
@@ -41,27 +38,26 @@ namespace OsrDungeon
         private PointerEventData pointerEvent;
         private Rigidbody2D body;
         private DelverHold hold;
+        private DelverHands hands;
+        private Delver3D traveller;
         private Vector3 rightRest;
         private double reachUntil;
+        private double tapUntil;
+        private PoleContact hover;
         private float extension;
-        private float requestedRange;
 
-        internal CameraFollow Orbit { get; set; }
-        public Vector2 PointerScreen => dungeonCamera.WorldToScreenPoint(PointerWorld);
+        internal bool Uses3DView => traveller && traveller.isActiveAndEnabled;
+        internal PoleContact Contact { get; private set; }
+        internal bool PressingPole { get; private set; }
+        internal bool HoldingPole => hands != null && hands.HoldsPole;
+        internal bool PoleReachesPointer { get; private set; }
+        public bool PointerInWorld { get; private set; }
+        public Vector2 PointerScreen { get; private set; }
         public Vector2 PointerWorld { get; private set; }
 
         /// <summary>Where the delver faces (the aim rig's up axis).</summary>
         public Vector2 Facing => rig != null ? (Vector2)rig.up : Vector2.up;
         public bool HasPointer => Mouse.current != null;
-
-        /// <summary>True while the mouse drives the pointer (system cursor locked and hidden).</summary>
-        public bool Captured => Cursor.lockState == CursorLockMode.Locked;
-
-        /// <summary>True on the frame a click captured the mouse; that click must not act in the world.</summary>
-        public bool CapturedThisFrame { get; private set; }
-
-        /// <summary>The pointer's current limit: <see cref="DelverProfile.PointerRange"/> or a longer reach asked for this frame.</summary>
-        public float PointerRange => Mathf.Max(profile.PointerRange, requestedRange);
 
         private void Awake()
         {
@@ -74,56 +70,107 @@ namespace OsrDungeon
             body = GetComponent<Rigidbody2D>();
             rightRest = rightHand.localPosition;
             TryGetComponent(out hold);
-        }
-
-        private void Start()
-        {
-            if (HasPointer)
-                Capture();
+            TryGetComponent(out hands);
+            TryGetComponent(out traveller);
         }
 
         private void OnDisable()
         {
-            Release();
+            PointerInWorld = false;
+            EndPolePress();
         }
 
-        private void OnApplicationFocus(bool hasFocus)
+        // Remember the chosen 3D point through a quick click, even when the
+        // player has already moved the mouse by the time the hands catch up.
+        internal void RequestTap(bool press)
         {
-            if (!hasFocus)
-                Release();
+            if (!PointerInWorld || !PoleReachesPointer || !HoldingPole) return;
+            Contact = hover;
+            tapUntil = Time.timeAsDouble + 1;
+            if (press) BeginPolePress();
         }
 
-        /// <summary>Lets a tool held this frame push the pointer limit out, e.g. a ten-foot pole.</summary>
-        public void RequestRange(float range)
+        internal void BeginPolePress()
         {
-            requestedRange = Mathf.Max(requestedRange, range);
+            PressingPole = PointerInWorld && HoldingPole && Mouse.current.leftButton.isPressed;
+        }
+
+        internal void EndPolePress()
+        {
+            PressingPole = false;
+            tapUntil = 0;
+        }
+
+        internal void CheckPolePose(bool canPlant, Vector3 tip)
+        {
+            if (hover.Position == Contact.Position)
+                PoleReachesPointer &= canPlant;
+            if (PressingPole && !canPlant && tapUntil <= Time.timeAsDouble)
+                EndPolePress();
+            if (tapUntil <= Time.timeAsDouble || !canPlant || (tip - Contact.Position).sqrMagnitude > .0004f)
+                return;
+
+            tapUntil = 0;
+            hands.UsePole(Contact);
         }
 
         private void Update()
         {
-            CapturedThisFrame = false;
-            if (!HasPointer)
-                return;
-
-            UpdateCapture();
-            Vector2 origin = transform.position;
-            float depth = dungeonCamera.WorldToScreenPoint(origin).z;
+            PointerScreen = HasPointer ? Mouse.current.position.ReadValue() : default;
+            PointerInWorld = HasPointer && Application.isFocused && dungeonCamera.pixelRect.Contains(PointerScreen)
+                && !IsOverInterface(PointerScreen);
             if (hold != null && hold.IsDown)
-                return;
-            if (Captured && (Orbit == null || !Orbit.Dragging))
             {
-                Vector2 delta = Mouse.current.delta.ReadValue();
-                // Project the screen displacement onto the XY board along the view ray.
-                Transform view = dungeonCamera.transform;
-                Vector3 world = view.right * delta.x + view.up * delta.y;
-                world -= view.forward * (world.z / view.forward.z);
-                pointerOffset += (Vector2)world * (WorldUnitsPerPixel(depth) * profile.PointerSensitivity);
+                EndPolePress();
+                return;
             }
 
-            pointerOffset = Vector2.ClampMagnitude(pointerOffset, PointerRange);
-            requestedRange = 0f;
+            Vector2 origin = body.position;
+            Ray ray = default;
+            if (PointerInWorld)
+            {
+                ray = dungeonCamera.ScreenPointToRay(PointerScreen);
+                pointerOffset = (Vector2)ray.GetPoint(-ray.origin.z / ray.direction.z) - origin;
+            }
+
             PointerWorld = origin + pointerOffset;
-            Vector2 direction = pointerOffset;
+            if (!PointerInWorld && HoldingPole && Uses3DView)
+                ray = dungeonCamera.ScreenPointToRay(dungeonCamera.WorldToScreenPoint(PointerWorld));
+            hover = HoldingPole ? ResolvePole(ray) : new PoleContact(PointerWorld, Vector2.zero, false);
+
+            // The cursor remains free while the hands keep pressure on a fixed point.
+            PressingPole = PressingPole && PointerInWorld && HoldingPole && Mouse.current.leftButton.isPressed;
+            if ((PressingPole || tapUntil > Time.timeAsDouble) && PointerInWorld && HoldingPole
+                && (Contact.Point - origin).sqrMagnitude <= hands.PoleRange * hands.PoleRange
+                && (Uses3DView || (GetPoleContact(Contact.Point, hands.PoleRange).Point - Contact.Point).sqrMagnitude < .0001f))
+            {
+                Face(Contact.Point - origin);
+                return;
+            }
+
+            EndPolePress();
+            Contact = hover;
+            Face(HoldingPole && Uses3DView ? Contact.Point - origin : pointerOffset);
+        }
+
+        private PoleContact ResolvePole(Ray ray)
+        {
+            if (Uses3DView)
+            {
+                PoleContact contact = traveller.AimPole(ray, out bool reaches);
+                PoleReachesPointer = reaches;
+                return contact;
+            }
+
+            float range = hands.PoleRange;
+            PoleContact hit = GetPoleContact(PointerWorld, range);
+            PoleReachesPointer = (PointerWorld - body.position).sqrMagnitude <= range * range
+                && (hit.Point - PointerWorld).sqrMagnitude < .0001f;
+            return hit;
+        }
+
+        private void Face(Vector2 direction)
+        {
             if (direction.sqrMagnitude > 0.0001f)
                 rig.rotation = Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.up, direction));
         }
@@ -131,49 +178,9 @@ namespace OsrDungeon
         private void LateUpdate()
         {
             float amount = Mathf.Clamp01((float)((reachUntil - Time.timeAsDouble) / 0.22));
-            Vector3 offset = Vector3.up * (extension * Mathf.Sin(amount * Mathf.PI));
+            float push = PressingPole ? .15f : 0f;
+            Vector3 offset = Vector3.up * Mathf.Max(push, extension * Mathf.Sin(amount * Mathf.PI));
             rightHand.localPosition = rightRest + offset;
-        }
-
-        private void UpdateCapture()
-        {
-            if (Captured)
-            {
-                if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-                    Release();
-                return;
-            }
-
-            // Mirror Escape's state: the system cursor is free, so it must be visible.
-            Cursor.visible = true;
-            if (Application.isFocused && Mouse.current.leftButton.wasPressedThisFrame
-                && !IsOverInterface(Mouse.current.position.ReadValue()))
-            {
-                Capture();
-                CapturedThisFrame = true;
-            }
-        }
-
-        private static void Capture()
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
-
-        private static void Release()
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
-
-        private float WorldUnitsPerPixel(float depth)
-        {
-            if (dungeonCamera.orthographic)
-                return dungeonCamera.orthographicSize * 2f / Screen.height;
-
-            Vector3 a = dungeonCamera.ScreenToWorldPoint(new Vector3(0f, 0f, depth));
-            Vector3 b = dungeonCamera.ScreenToWorldPoint(new Vector3(0f, 1f, depth));
-            return (b - a).magnitude;
         }
 
         public bool CanReach(Vector2 point, float range, Collider2D target = null)
@@ -210,15 +217,36 @@ namespace OsrDungeon
                 : new PoleContact(end, Vector2.zero, false);
         }
 
+        // The animated head can lean beyond the movement collider. Keep
+        // the point shadow origin clear of rock even at a grazing angle.
+        internal Vector2 ConstrainLight(Vector2 wick)
+        {
+            Vector2 offset = wick - body.position;
+            var filter = new ContactFilter2D { useTriggers = false };
+            Physics2D.CircleCast(body.position, .10f, offset.normalized, filter, reachHits, offset.magnitude);
+            foreach (var hit in reachHits)
+                if (hit.rigidbody != body)
+                    return hit.centroid;
+            return wick;
+        }
+
         private void FindSolidHits(Vector2 end)
         {
             var filter = new ContactFilter2D { useTriggers = false };
             Physics2D.Linecast(body.position, end, filter, reachHits);
         }
 
+        // Raised controls can project beyond the original floor trigger in perspective.
+        internal Vector2 PointerOnControl(float height)
+        {
+            if (!Uses3DView || !PointerInWorld) return PointerWorld;
+            Ray ray = dungeonCamera.ScreenPointToRay(PointerScreen);
+            return ray.GetPoint((-height - ray.origin.z) / ray.direction.z);
+        }
+
         private bool IsOverInterface(Vector2 screenPoint)
         {
-            if (EventSystem.current == null)
+            if (interfaceRaycaster == null || EventSystem.current == null)
                 return false;
 
             interfaceHits.Clear();

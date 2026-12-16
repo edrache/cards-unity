@@ -33,6 +33,7 @@ namespace OsrDungeon
         private DelverHold hold;
         private Transform effects;
         private Light2D flash;
+        internal Light2D Flash => flash;
         private Vector3 restScale;
         private Transform destination;
         private bool recallTools;

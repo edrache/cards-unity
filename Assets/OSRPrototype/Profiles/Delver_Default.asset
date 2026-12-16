@@ -67,6 +67,7 @@ MonoBehaviour:
   searchRadius: 2
   pointerRange: 1.45
   pointerSensitivity: 1
+  pointerTurnSpeed: 720
   foot: 0
   strideLength: 0.36
   sideOffset: 0.06

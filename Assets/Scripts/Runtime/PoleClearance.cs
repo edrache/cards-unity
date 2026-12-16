@@ -3,13 +3,14 @@ using UnityEngine;
 
 namespace OsrDungeon
 {
-    /// <summary>Solid space around the shaft, independent of the camera cutaway.</summary>
+    /// <summary>Solid space around the shaft.</summary>
     internal sealed class PoleClearance
     {
         private readonly List<Bounds> props = new();
         private readonly List<Vector3> vertices = new();
         private int firstProp;
-        private readonly List<Bounds> solids = new();
+        private readonly List<MeshCollider> surfaces = new();
+        private readonly List<MeshCollider> nearbySurfaces = new();
         private readonly List<Renderer> gates = new();
         private readonly List<Bounds> nearby = new();
         private readonly List<Door> doors = new();
@@ -33,41 +34,31 @@ namespace OsrDungeon
             props.Add(box);
         }
 
-        public void AddWall(Vector3 min, Vector3 max)
+        // A single box around a ladder would also cover the gaps between rungs.
+        // Query these static meshes directly, without changing 2D movement.
+        public void AddSurface(Transform model)
         {
-            // Reserve room for the irregular surface of the Blender rock.
-            Bounds wall = new();
-            wall.SetMinMax(min + new Vector3(-.15f, -.15f, -5), max + new Vector3(.15f, .15f, .1f));
-            solids.Add(wall);
+            var surface = model.gameObject.AddComponent<MeshCollider>();
+            surface.sharedMesh = model.GetComponent<MeshFilter>().sharedMesh;
+            surfaces.Add(surface);
         }
 
         public void AddGate(Renderer gate) => gates.Add(gate);
 
-        public void AddFrame(Door door, float heightScale)
+        public void AddFrame(Door door, Transform frame)
         {
             doors.Add(door);
-            // Dimensions follow Frame in build_catacombs.py. The clear opening is
-            // narrower than the movement trigger, and an upright pole hits the lintel.
-            Transform frame = door.transform;
-            float width = door.Doorway.size.x / 1.5f;
-            void Block(float x, float bottom, float w, float depth)
-            {
-                Vector3 centre = frame.position + frame.right * (x * width) + Vector3.back * (bottom + 4) * .5f;
-                Vector3 size = frame.right * (w * width) + frame.up * depth;
-                solids.Add(new Bounds(centre, new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), 4 - bottom)
-                    + Vector3.one * (2 * Radius)));
-            }
-            Block(-.69f, -.1f, .30f, .54f);
-            Block(.69f, -.1f, .30f, .54f);
-            Block(0, 1.29f * heightScale, 1.7f, .56f);
+            AddSurface(frame);
         }
 
         public void Gather(Vector3 origin, float range)
         {
+            nearbySurfaces.Clear();
+            foreach (MeshCollider surface in surfaces)
+                if (surface.bounds.SqrDistance(origin) <= range * range)
+                    nearbySurfaces.Add(surface);
+
             nearby.Clear();
-            foreach (Bounds box in solids)
-                if (box.SqrDistance(origin) <= range * range)
-                    nearby.Add(box);
             foreach (Renderer gate in gates)
             {
                 // Movement colliders cover the full threshold. The shaft only
@@ -85,30 +76,78 @@ namespace OsrDungeon
                     nearby.Add(box);
         }
 
-        // A low object can catch the sloping shaft even if its tip is past
-        // the object. Preserve the requested XY and lift just enough to clear
-        // the far edge. Height on this board points along negative Z.
-        public Vector3 Surface(Vector3 pivot, Vector3 tip)
+        // A floor projection can be well behind the wall under the cursor.
+        // Select the nearest visible surface first, then test reach in 3D.
+        public DelverAim.PoleContact Contact(Vector3 shoulder, Ray cursor, float length,
+            float armReach, out bool reaches)
         {
-            Vector3 offset = tip - pivot;
-            offset.z = 0;
-            float distance = offset.magnitude;
-            Ray back = new(tip, -offset);
-            for (int i = firstProp; i < nearby.Count; i++)
+            Gather(shoulder, length + armReach + 1);
+            const float floor = .025f;
+            float depth = -cursor.origin.z / cursor.direction.z;
+            Vector3 point = cursor.GetPoint(depth);
+            point.z = -floor;
+            Vector3 normal = Vector3.zero;
+            bool solid = false;
+            foreach (MeshCollider surface in nearbySurfaces)
+            {
+                if (!surface.Raycast(cursor, out RaycastHit wall, depth)) continue;
+                depth = wall.distance;
+                point = wall.point + wall.normal * Radius;
+                normal = wall.normal;
+                solid = true;
+            }
+
+            for (int i = 0; i < nearby.Count; i++)
             {
                 Bounds box = nearby[i];
-                float top = box.min.z - .003f;
-                if (tip.z <= top || pivot.z >= top) continue;
-                // Intersect the footprint in the horizontal plane of the tip.
-                Vector3 center = box.center;
-                center.z = back.origin.z;
-                box.center = center;
-                if (box.Contains(back.origin))
-                    tip.z = top;
-                else if (box.IntersectRay(back, out float gap) && gap < distance)
-                    tip.z = Mathf.Min(tip.z, pivot.z + (top - pivot.z) * distance / (distance - gap));
+                if (!box.IntersectRay(cursor, out float distance) || distance >= depth) continue;
+                depth = distance;
+                point = cursor.GetPoint(distance - .004f);
+                normal = (point - box.ClosestPoint(point)).normalized;
+                solid = i < firstProp;
             }
-            return tip;
+
+            // Leave room for both hands behind the ferrule even at full extension.
+            Vector3 forward = Vector3.ProjectOnPlane(point - shoulder, Vector3.forward).normalized;
+            float horizontal = ((Vector2)(point - shoulder)).magnitude;
+            Vector3 grip = shoulder + forward * Mathf.Min(armReach, horizontal);
+            float maxFront = DelverRig.MaxExtension(length);
+            reaches = (point - grip).sqrMagnitude <= maxFront * maxFront;
+            Vector3 tip = point;
+            if (!reaches)
+            {
+                // Keep the tip on the floor when pointing past maximum range.
+                float height = Mathf.Clamp(point.z - grip.z, -maxFront, maxFront);
+                float projection = Mathf.Sqrt(Mathf.Max(0, maxFront * maxFront - height * height));
+                tip = grip + forward * projection + Vector3.forward * height;
+                solid = false;
+                normal = Vector3.zero;
+            }
+
+            // A raised surface may be visible above another object. Check the
+            // approach independently of the camera ray, including closed doors.
+            Ray shaft = new(shoulder, tip - shoulder);
+            float limit = Vector3.Distance(shoulder, tip);
+            foreach (MeshCollider surface in nearbySurfaces)
+            {
+                if (!surface.Raycast(shaft, out RaycastHit hit, limit)) continue;
+                limit = hit.distance;
+                tip = shaft.GetPoint(Mathf.Max(0, limit - Radius));
+                normal = hit.normal;
+                solid = true;
+            }
+            for (int i = 0; i < nearby.Count; i++)
+            {
+                Bounds box = nearby[i];
+                if (box.Contains(shoulder) || !box.IntersectRay(shaft, out float distance) || distance >= limit) continue;
+                limit = distance;
+                tip = shaft.GetPoint(Mathf.Max(0, distance - .004f));
+                solid = i < firstProp;
+                normal = (tip - box.ClosestPoint(tip)).normalized;
+            }
+            // Reject obstructions beyond the width of the contact patch.
+            reaches &= (tip - point).sqrMagnitude <= Radius * Radius;
+            return new DelverAim.PoleContact(tip, normal, solid);
         }
 
         // Guide the hands towards the centre of the passage before either end catches.
@@ -151,6 +190,14 @@ namespace OsrDungeon
                 if (upper < lower) return false;
             }
             if (upper < lower) return false;
+            foreach (MeshCollider surface in nearbySurfaces)
+            {
+                if (surface.Raycast(forwards, out RaycastHit hit, upper + Radius))
+                    upper = Mathf.Min(upper, hit.distance - Radius);
+                if (surface.Raycast(backwards, out hit, length - lower + Radius))
+                    lower = Mathf.Max(lower, length - hit.distance + Radius);
+                if (upper < lower) return false;
+            }
             front = Mathf.Clamp(front, lower, upper);
             return true;
         }

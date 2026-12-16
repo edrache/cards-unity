@@ -66,3 +66,4 @@ PlayMode tests:
 - Keep runtime data and resolver logic free of Unity scene dependencies unless the architecture explicitly calls for a `MonoBehaviour`.
 - Prefer focused, incremental changes that preserve existing Unity asset references and serialized fields.
 - Do not rewrite or regenerate Unity `.meta` files unless the asset operation genuinely requires it.
+- After each visual iteration, compare an actual game render with the user's reference (local copy at `Library/ArtReview/hewn-reference.png` when available). Describe the remaining differences and ask which ones the user wants to bring closer to the reference.

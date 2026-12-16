@@ -1,5 +1,7 @@
 # OSR Dungeon Roadmap
 
+Current proposal — [First treasure run](NEXT_STEPS.md) breaks iteration 3 into playable steps and includes a playtest log.
+
 The order below is a proposed playtest sequence. The discussion sketched both a narrow movement, light, and timing experiment and a fuller playable dungeon. Start with the narrow experiment, then build toward the fuller loop in small increments.
 
 | Iteration | Playable scope | Playtest evidence to collect |

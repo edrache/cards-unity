@@ -15,6 +15,15 @@ namespace OsrDungeon
         [Tooltip("Components implementing ISwitchTarget (station reset, later doors and gates).")]
         [SerializeField] private MonoBehaviour[] targets = new MonoBehaviour[0];
 
+        internal Renderer HandleModel { get; set; }
+        internal bool PointsAtHandle(Vector2 point)
+        {
+            if (HandleModel == null) return false;
+            Bounds bounds = HandleModel.bounds;
+            bounds.Expand(.09f);
+            return bounds.Contains(new Vector3(point.x, point.y, bounds.center.z));
+        }
+
         private Collider2D area;
         private GameObject puller;
         private double flipsAt;

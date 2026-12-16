@@ -152,7 +152,17 @@ namespace OsrDungeon
         private Door FindDoorUnderPointer(out bool inReach)
         {
             inReach = false;
-            int count = Physics2D.OverlapPoint(aim.PointerWorld, new ContactFilter2D { useTriggers = true }, nearby);
+            Door door = AtPoint(aim.PointerWorld, out inReach);
+            if (door != null || !aim.Uses3DView) return door;
+            // Sample the lock and upper leaf while keeping the same reach and occlusion checks.
+            return AtPoint(aim.PointerOnControl(1.05f), out inReach)
+                ?? AtPoint(aim.PointerOnControl(1.95f), out inReach);
+        }
+
+        private Door AtPoint(Vector2 point, out bool inReach)
+        {
+            inReach = false;
+            int count = Physics2D.OverlapPoint(point, new ContactFilter2D { useTriggers = true }, nearby);
             for (int i = 0; i < count; i++)
             {
                 Door door = nearby[i].GetComponentInParent<Door>();
@@ -161,7 +171,7 @@ namespace OsrDungeon
 
                 Vector2 nearest = door.Doorway.ClosestPoint(body.position);
                 inReach = aim.CanReach(nearest, door.InteractionRange, door.Target);
-                if (!inReach && aim.Orbit != null && !aim.HasClearPath(nearest, door.Target))
+                if (!inReach && aim.Uses3DView && !aim.HasClearPath(nearest, door.Target))
                     continue;
                 return door;
             }

@@ -203,6 +203,9 @@ namespace OsrDungeon.EditorTools
             var gym = new GameObject(GymRootName).transform;
             SceneManager.MoveGameObjectToScene(gym.gameObject, scene);
             var context = new Context(gym, dungeon.transform);
+            var presentation = gym.gameObject.AddComponent<Gym3D>();
+            Set(presentation, "kit", AssetDatabase.LoadAssetAtPath<GameObject>(ArtPath + "Models/GymKit.fbx").transform);
+            Set(dungeon.GetComponent<Dungeon3D>(), "gym", presentation);
 
             grid.position = new Vector3(0f, 0f, grid.position.z);
             var floor = new HashSet<Vector2Int>();
@@ -415,8 +418,11 @@ namespace OsrDungeon.EditorTools
                 else
                     Debug.LogWarning($"Gym: door prefab {DoorPrefabs[n]} not found.");
 
-                if (keyPrefab != null)
-                    context.Instantiate(keyPrefab.gameObject, Tiles(left + 1, 23.5f, keyPrefab.transform.position.z));
+                if (keyPrefab != null && prefab != null && prefab.HasLock)
+                {
+                    var key = context.Instantiate(keyPrefab.gameObject, Tiles(left + 1, 23.5f, keyPrefab.transform.position.z));
+                    Set(key.GetComponent<KeyPickup>(), "lockProfile", prefab.Lock);
+                }
             }
         }
 
@@ -938,10 +944,11 @@ namespace OsrDungeon.EditorTools
                 return child;
             }
 
-            public void Instantiate(GameObject prefab, Vector3 position, Transform parent = null)
+            public GameObject Instantiate(GameObject prefab, Vector3 position, Transform parent = null)
             {
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent != null ? parent : root);
                 instance.transform.position = position;
+                return instance;
             }
 
             public SpriteRenderer AddSprite(string name, Sprite sprite, Transform parent, Vector2 offset, float angle, float scale, Vector2? size = null)

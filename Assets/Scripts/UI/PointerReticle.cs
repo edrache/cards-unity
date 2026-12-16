@@ -8,7 +8,7 @@ namespace OsrDungeon
     /// can do there and with which input, and a ring that fills while a timed hand action progresses.
     /// Systems offer hints every frame; the highest priority offer of the frame is shown, then offers clear.
     /// </summary>
-    [DefaultExecutionOrder(100)]
+    [DefaultExecutionOrder(150)] // After the two-hand pose confirms reach in Delver3D.
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class PointerReticle : MaskableGraphic
     {
@@ -22,6 +22,7 @@ namespace OsrDungeon
         [SerializeField] private Color idleColor = new Color32(238, 222, 186, 150);
         [SerializeField] private Color actionColor = new Color32(245, 190, 110, 255);
         [SerializeField] private Color unavailableColor = new Color32(170, 160, 150, 200);
+        [SerializeField] private Color outOfReachColor = new Color32(244, 145, 117, 255);
         [SerializeField] private Color fillTrackColor = new Color32(14, 11, 16, 160);
         [SerializeField, Min(1f)] private float tickLength = 6f;
         [SerializeField, Min(0f)] private float tickGap = 4f;
@@ -37,6 +38,8 @@ namespace OsrDungeon
 
         private string shownText;
         private Color shownColor;
+        private bool showPole;
+        private bool inReach;
         private float shownFill = -1f;
 
         protected override void Awake()
@@ -48,7 +51,7 @@ namespace OsrDungeon
                 hint.raycastTarget = false;
         }
 
-        /// <summary>Hides the crosshair, e.g. while the system cursor is over the interface.</summary>
+        /// <summary>Hides the crosshair during actions that occupy the hands.</summary>
         public void SetHidden(bool value)
         {
             hidden = value;
@@ -74,17 +77,30 @@ namespace OsrDungeon
             offeredFill = Mathf.Max(offeredFill, amount);
         }
 
+        protected override void OnDisable()
+        {
+            Cursor.visible = true;
+            base.OnDisable();
+        }
+
         private void LateUpdate()
         {
-            bool visible = !hidden && aim != null && aim.HasPointer;
+            bool visible = !hidden && aim != null && aim.PointerInWorld;
+            if (Cursor.visible == visible)
+                Cursor.visible = !visible;
             canvasRenderer.cull = !visible;
             hint.enabled = visible && offeredText != null;
             if (visible)
                 Place(aim.PointerScreen);
 
-            Color target = offeredText == null ? idleColor : offeredActionable ? actionColor : unavailableColor;
-            if (target != shownColor || offeredFill != shownFill)
+            bool pole = visible && aim.HoldingPole;
+            bool reaches = pole && aim.PoleReachesPointer;
+            Color target = pole ? (reaches ? actionColor : outOfReachColor)
+                : offeredText == null ? idleColor : offeredActionable ? actionColor : unavailableColor;
+            if (target != shownColor || pole != showPole || reaches != inReach || offeredFill != shownFill)
             {
+                showPole = pole;
+                inReach = reaches;
                 shownColor = target;
                 shownFill = offeredFill;
                 SetVerticesDirty();
@@ -112,7 +128,7 @@ namespace OsrDungeon
             rectTransform.localPosition = local;
 
             // Keep the hint on screen: it moves to the left of the crosshair near the right edge.
-            bool flip = screenPoint.x > Screen.width * 0.72f;
+            bool flip = screenPoint.x > root.pixelRect.xMin + root.pixelRect.width * 0.72f;
             RectTransform label = hint.rectTransform;
             label.pivot = new Vector2(flip ? 1f : 0f, 0.5f);
             label.anchoredPosition = new Vector2(flip ? -hintOffset.x : hintOffset.x, hintOffset.y);
@@ -127,17 +143,43 @@ namespace OsrDungeon
             float near = tickGap;
             float far = tickGap + tickLength;
 
-            AddQuad(vertices, new Vector2(-half, near), new Vector2(half, far), tint);
-            AddQuad(vertices, new Vector2(-half, -far), new Vector2(half, -near), tint);
-            AddQuad(vertices, new Vector2(near, -half), new Vector2(far, half), tint);
-            AddQuad(vertices, new Vector2(-far, -half), new Vector2(-near, half), tint);
-            AddQuad(vertices, new Vector2(-half, -half), new Vector2(half, half), tint);
+            if (showPole)
+            {
+                float radius = near + tickLength * .5f;
+                AddArc(vertices, radius, thickness + 2, 1, fillTrackColor);
+                AddArc(vertices, radius, thickness, 1, tint);
+                if (inReach)
+                    AddQuad(vertices, -Vector2.one * thickness, Vector2.one * thickness, tint);
+                else
+                    AddSlash(vertices, far + half, half, tint);
+            }
+            else
+            {
+                AddQuad(vertices, new Vector2(-half, near), new Vector2(half, far), tint);
+                AddQuad(vertices, new Vector2(-half, -far), new Vector2(half, -near), tint);
+                AddQuad(vertices, new Vector2(near, -half), new Vector2(far, half), tint);
+                AddQuad(vertices, new Vector2(-far, -half), new Vector2(-near, half), tint);
+                AddQuad(vertices, new Vector2(-half, -half), new Vector2(half, half), tint);
+            }
 
             if (shownFill <= 0f)
                 return;
 
             AddArc(vertices, fillRadius, thickness * 1.6f, 1f, fillTrackColor);
             AddArc(vertices, fillRadius, thickness * 1.6f, Mathf.Clamp01(shownFill), actionColor);
+        }
+
+        private static void AddSlash(VertexHelper vertices, float length, float halfWidth, Color tint)
+        {
+            Vector2 along = new Vector2(1, 1).normalized * length;
+            Vector2 across = new Vector2(-1, 1).normalized * halfWidth;
+            int start = vertices.currentVertCount;
+            vertices.AddVert(-along - across, tint, Vector4.zero);
+            vertices.AddVert(-along + across, tint, Vector4.zero);
+            vertices.AddVert(along + across, tint, Vector4.zero);
+            vertices.AddVert(along - across, tint, Vector4.zero);
+            vertices.AddTriangle(start, start + 1, start + 2);
+            vertices.AddTriangle(start, start + 2, start + 3);
         }
 
         private static void AddQuad(VertexHelper vertices, Vector2 min, Vector2 max, Color tint)

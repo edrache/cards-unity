@@ -28,6 +28,8 @@ namespace OsrDungeon
         private Vector2 lastPosition;
         private Vector3 flameScale = Vector3.one;
         private Light2D fireLight;
+        internal Light2D FireLight => fireLight;
+        internal SpriteRenderer Flame => flame;
 
         /// <summary>Seconds burned this frame; raised every frame while burning.</summary>
         public event Action<float> BurnTicked;

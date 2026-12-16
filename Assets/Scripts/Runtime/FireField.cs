@@ -37,6 +37,7 @@ namespace OsrDungeon
         private readonly Dictionary<GridPoint, Vector4> lightBlocks = new Dictionary<GridPoint, Vector4>();
         private readonly Dictionary<GridPoint, List<SubstancePatch>> patchesByCell = new Dictionary<GridPoint, List<SubstancePatch>>();
         private readonly Dictionary<SubstancePatch, HashSet<GridPoint>> unburnt = new Dictionary<SubstancePatch, HashSet<GridPoint>>();
+        internal GymEffects Effects { get; set; }
         private FireGrid grid;
         private AudioSource loop;
         private double lastIgniteSound = double.NegativeInfinity;
@@ -286,6 +287,7 @@ namespace OsrDungeon
                 ground.transform.localScale = new Vector3(CellSize / spriteSize.x, CellSize / spriteSize.y, 1f);
             }
 
+            Effects?.ShowFlame(visual.Flame, visual.Ground);
             flames[cell] = visual;
         }
 
@@ -313,6 +315,7 @@ namespace OsrDungeon
             scorch.transform.SetPositionAndRotation(new Vector3(centre.x, centre.y, 0f),
                 Quaternion.Euler(0f, 0f, (float)(random.NextDouble() * 30.0 - 15.0)));
             scorch.enabled = true;
+            Effects?.Scorch(scorch);
             scorches[cell] = scorch;
         }
 
@@ -404,6 +407,7 @@ namespace OsrDungeon
         private Light2D NewLight()
         {
             Light2D light = NewFireLight(transform);
+            Effects?.AddLight(light);
             lights.Add(light);
             return light;
         }

@@ -25,6 +25,7 @@ namespace OsrDungeon
         private readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
         private readonly Dictionary<SubstanceKind, Color> colors = new Dictionary<SubstanceKind, Color>();
         private readonly List<TrackRecord> removed = new List<TrackRecord>();
+        internal GymEffects Effects { get; set; }
         private TrackLog log;
         private int shown;
 
@@ -89,12 +90,14 @@ namespace OsrDungeon
                 Color color = colors.TryGetValue(record.Substance, out Color tint) ? tint : Color.white;
                 color.a *= TrackLog.Opacity(record, now);
                 print.color = color;
+                Effects?.Print(i, print, smear);
                 if (!print.enabled)
                     print.enabled = true;
             }
 
             for (int i = records.Count; i < shown; i++)
                 pool[i].enabled = false;
+            Effects?.HidePrints(records.Count, shown);
             shown = records.Count;
         }
 

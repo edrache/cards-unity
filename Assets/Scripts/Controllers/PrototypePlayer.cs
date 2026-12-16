@@ -28,6 +28,7 @@ namespace OsrDungeon
         private string pullPrompt;
         private InputAction move;
         private InputAction interact;
+        private bool mouseInteraction;
         private Vector2 movement;
 
         private void Awake()
@@ -48,6 +49,9 @@ namespace OsrDungeon
             TryGetComponent(out teleport);
             move = actions.FindAction("Player/Move", throwIfNotFound: true).Clone();
             interact = actions.FindAction("Player/Interact", throwIfNotFound: true).Clone();
+            // A complete tap can land in one frame. Remember its device before
+            // the release clears activeControl, even on the first click.
+            interact.performed += context => mouseInteraction = context.control.device is Mouse;
             pullPrompt = $"{interact.GetBindingDisplayString()}  Pull the lever";
         }
 
@@ -63,6 +67,7 @@ namespace OsrDungeon
             if (profile == null)
                 return;
 
+            aim.EndPolePress();
             move.Disable();
             interact.Disable();
             movement = Vector2.zero;
@@ -80,22 +85,18 @@ namespace OsrDungeon
             if (IsHeld)
             {
                 movement = Vector2.zero;
+                aim.EndPolePress();
                 hands.PreviewPole(false);
                 reticle.SetHidden(true);
                 return;
             }
 
             movement = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
-            if (aim.Orbit != null)
-                movement = aim.Orbit.BoardMovement(movement);
 
             bool pressed = interact.WasPressedThisFrame();
-            bool pointerInput = interact.activeControl?.device is Mouse;
-            // The reticle is the cursor in the world. While the system cursor is free (after Escape) mouse
-            // clicks belong to the interface, and the click that captures the mouse again does nothing else.
-            bool pointerFree = aim.HasPointer && !aim.Captured;
-            reticle.SetHidden(pointerFree);
-            bool ignoreMouse = pointerInput && (pointerFree || aim.CapturedThisFrame);
+            bool pointerInput = mouseInteraction && (pressed || interact.IsPressed());
+            bool ignoreMouse = pointerInput && !aim.PointerInWorld;
+            reticle.SetHidden(false);
             if (ignoreMouse)
                 pressed = false;
             bool held = interact.IsPressed() && !ignoreMouse;
@@ -107,6 +108,7 @@ namespace OsrDungeon
 
             if (climbing)
             {
+                aim.EndPolePress();
                 hands.PreviewPole(false);
                 return;
             }
@@ -116,6 +118,7 @@ namespace OsrDungeon
             if (pressed && TryStepOverWire(pointerInput))
             {
                 movement = Vector2.zero;
+                aim.EndPolePress();
                 hands.PreviewPole(false);
                 return;
             }
@@ -128,6 +131,7 @@ namespace OsrDungeon
                 if (pressed && lever.Pull(gameObject, hold))
                 {
                     movement = Vector2.zero;
+                    aim.EndPolePress();
                     hands.PreviewPole(false);
                     return;
                 }
@@ -135,12 +139,14 @@ namespace OsrDungeon
 
             bool requireAim = aim.HasPointer && !(interact.activeControl?.device is Gamepad);
             bool aimedAtDoor = doors.UpdateFocus(requireAim);
-            hands.PreviewPole(!pointerFree && !aimedAtDoor);
+            hands.PreviewPole(aim.PointerInWorld && !aimedAtDoor);
             if (doors.Handle(pressed, held, requireAim) || !pressed)
                 return;
 
-            if (!hands.TryPickUpPole(pointerInput) && pointerInput)
-                hands.UsePoleAtPointer();
+            if (pointerInput && hands.HoldsPole)
+                hands.UsePoleAtPointer(press: true);
+            else
+                hands.TryPickUpPole(pointerInput);
         }
 
         private bool IsHeld => (fall != null && fall.IsBusy) || (hold != null && hold.IsBusy) || (teleport != null && teleport.IsBusy);
@@ -154,7 +160,9 @@ namespace OsrDungeon
             {
                 if (lever == null || !lever.isActiveAndEnabled || lever.IsPulling || !lever.IsInReach(body.position))
                     continue;
-                if (requirePointer && !lever.IsUnderPointer(aim.PointerWorld))
+                if (requirePointer && !lever.IsUnderPointer(aim.PointerWorld)
+                    && !lever.IsUnderPointer(aim.PointerOnControl(.32f))
+                    && !lever.PointsAtHandle(aim.PointerOnControl(.54f)))
                     continue;
 
                 float distance = ((Vector2)lever.transform.position - body.position).sqrMagnitude;

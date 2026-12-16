@@ -80,8 +80,9 @@ def mineral():
     save_map('Schist',np.stack([crack,lip,face,flake],axis=-1))
 
 
+gym_only = "--gym-only" in sys.argv
 delver_only = "--delver-only" in sys.argv
-if not delver_only:
+if not delver_only and not gym_only:
     mineral()
 
 # All pieces share a palette painted on the mesh. Alpha marks luminous surfaces.
@@ -92,7 +93,7 @@ paint=nodes.new('ShaderNodeVertexColor')
 paint.layer_name='Pigment'
 mat.node_tree.links.new(paint.outputs[0],nodes.get('Principled BSDF').inputs['Base Color'])
 rock=['6d665c','797264','776e5f','837968','696259','807768']
-floor=['8e8372','8a806f','857864','968876','9e907e','887d6e']
+floor=['79797a','737575','716f68','82817c','888782','757370']
 dark=['383732','4b4740','514d44','3d3c37']
 oak=['71402a','8e5732','683c22','7d5030']
 brass,metal,leather,bone,fire='be8a47','403d38','492c21','cdbba0','ffbd45'
@@ -176,6 +177,13 @@ def finish(name,at=(0,0,0),parent=None):
         bm=bmesh.new()
         bm.from_mesh(data)
         bmesh.ops.triangulate(bm,faces=list(bm.faces))
+        if name.startswith('Floor'):
+            # Preserve the distance to each flagstone edge through static batching.
+            uv=bm.loops.layers.uv.new('Slab')
+            for face in bm.faces:
+                for loop in face.loops:
+                    x,y,_=loop.vert.co
+                    loop[uv].uv=(.5+2*x,.5+2*y)
         if group.name=='Delver':
             # UV0 carries finishing masks independently of the emissive alpha channel.
             uv=bm.loops.layers.uv.new('Finish')
@@ -183,6 +191,10 @@ def finish(name,at=(0,0,0),parent=None):
                 face.smooth=True
                 for loop in face.loops:
                     col=colors[loop.vert.index]
+                    if name=='Flame':
+                        # Height along the tongue, or the phase of a rising ember.
+                        loop[uv].uv=(loop.vert.co.z/.32,ember_phase.get(loop.vert.index,0))
+                        continue
                     metal=col in (iron,pewter,gold,'625a50','655e53')
                     leather=col in (hide,strap,edge,'594032','584335','624832','73553d')
                     cloth=not (metal or leather or col in (skin,hair,beard,blush) or name in ('Staff','Head','Flame','Candle'))
@@ -195,6 +207,14 @@ def finish(name,at=(0,0,0),parent=None):
         verts.clear()
         faces.clear()
         colors.clear()
+    # Scale the mesh independently of the joint so the next bone can rotate
+    # without inheriting non-uniform scale from the upper arm or thigh.
+    if data and name.startswith(('Arm','Forearm','Thigh','Shin')):
+        joint=finish(name,at,parent)
+        shape=bpy.data.objects.new(name+'Shape',data)
+        group.objects.link(shape)
+        shape.parent=joint
+        return joint
     obj=bpy.data.objects.new(name,data)
     group.objects.link(obj)
     obj.parent=parent
@@ -203,7 +223,7 @@ def finish(name,at=(0,0,0),parent=None):
         obj.empty_display_size=.06
     return obj
 
-collection('DungeonKit')
+collection('GymKit' if gym_only else 'DungeonKit')
 def module(name):
     i=len(group.objects)
     return finish(name,((i%6-2.5)*2.8,2+(i//6)*2.4,0))
@@ -222,21 +242,22 @@ def stones(x,y,z,count,spread):
               [(-.01,radius,radius),(radius*.6,radius*1.1,radius*.72),
                (radius*1.2,radius*.45,radius*.31)],6,noise=.38)
 
-for i in range(6):
-    block(floor[i],(0,0,-.077),(.501,.501,.152),r(.004,.008),wear=1.1)
+for i in range(0 if gym_only else 6):
+    block(floor[i],(0,0,-.077),(.502,.502,.152),r(.005,.010),wear=1.04)
     module('Floor'+str(i))
 
-def wall_cells():
+def tile_cells(layer):
     # Match the named tilemap even when Unity changes the order of scene objects.
-    with open('Assets/Scenes/OSRPrototype.unity', encoding='utf8') as file:
+    source = "Gym" if gym_only else "OSRPrototype"
+    with open(f'Assets/Scenes/{source}.unity', encoding='utf8') as file:
         objects = file.read().split('--- !u!')
-    wall = next(obj for obj in objects if '\n  m_Name: Walls\n' in obj)
+    wall = next(obj for obj in objects if f'\n  m_Name: {layer}\n' in obj)
     owner = wall.split('&', 1)[1].splitlines()[0]
     tiles = next(obj for obj in objects if '  m_Tiles:' in obj and
                  'm_GameObject: {fileID: '+owner+'}' in obj)
     cells = re.findall(r'first: {x: (-?\d+), y: (-?\d+), z: 0}', tiles)
     if not cells:
-        raise ValueError('Missing wall cells in OSRPrototype')
+        raise ValueError(f'Missing {layer} cells in {source}')
     return sorted((int(x),int(y)) for x,y in cells)
 
 
@@ -244,9 +265,24 @@ def carve_walls():
     # A shared lattice along the exposed contours, with no faces between tiles.
     from mathutils.noise import noise
     from collections import defaultdict
-    steps = 4
+    steps = 4 if gym_only else 6
+    spacing = .5/steps
     caps, edges = [], {}
-    for x,y in wall_cells():
+    cells = tile_cells('Walls')
+    # A low parapet along the near edge exposes the mechanisms in narrow test lanes.
+    # Share the transition across the lattice so corners and caps stay watertight.
+    height_scale = {}
+    if gym_only:
+        board = set(tile_cells('Floor'))
+        for x,y in cells:
+            if (x,y+1) not in board or (x,y-1) in board:
+                continue
+            for i in range(-steps,steps+1):
+                for j in range(-steps,steps+1):
+                    key = (x*steps+i, y*steps+j)
+                    t = max(0, max(abs(i),abs(j))/steps*2-1)
+                    height_scale[key] = min(height_scale.get(key,1), .25+.75*t)
+    for x,y in cells:
         for i in range(steps):
             for j in range(steps):
                 u,v = x*steps+i-steps//2, y*steps+j-steps//2
@@ -262,48 +298,38 @@ def carve_walls():
         normals[a] += normal
         normals[b] += normal
 
-    # South-facing ossuaries. Coordinates in eighths of a metre and profile rows.
-    niches = [(-33,-27,-2,5), (-26,-20,-2,8), (-15,-8,22,6),
-              (-6,0,22,6), (19,26,22,8), (34,40,22,5)]
-    levels = [-.21,.04,.16,.34,.58,.79,.96,1.19,1.42,1.6,1.81,2.06,
-              2.32,2.61,2.81,3.04,3.25,3.49,3.65,3.74]
+    # Cut a shallow, worn bevel into a continuous slab. Share every point
+    # across adjoining cells and keep the silhouette close to the collision grid.
+    levels = [-.10, .05, .32, .78, 1.28, 1.86, 2.31, 2.64, 2.705, 2.74]
     last = len(levels)-1
     cache = {}
     def vertex(key,level):
         if (key,level) in cache:
             return cache[key,level]
-        u,v = key
-        x,y = u*.125,v*.125
+        x,y = key[0]*spacing,key[1]*spacing
         h = levels[level]
-        # Sheared vertical cleavage planes, broad folds and a chipped lip.
-        fold = noise((x*1.6+h*.27,y*1.6-h*.31,h*.68))
-        seam = noise((x*4.3-h*.52,y*4.3+h*.8,h*1.36))
-        chip = noise((x*8,y*8,h*6))
-        relief = .087*fold + .077*abs(seam) + chip*.028
-        relief += .047*max(0,1-h*2) - [.064,.018,0][min(2,last-level)]
-        normal = normals[key].normalized()
-        dx,dy = normal * relief
-        if normal.x == 0: dx += r(-.024,.024)
-        if normal.y == 0: dy += r(-.024,.024)
-        crest = noise((x*.97,y*.97,4.7))*.43 + noise((x*3,y*3,2.3))*.11
-        z = h + crest*max(0,(h-1.85)/1.89) + r(-.032,.032)
-        tone = 111 + fold*29 + seam*13 + abs(seam)*14 + chip*8
-        if level == last:
-            tone += 22
-        for left,right,row,sill in niches:
-            if row != v or not left <= u <= right or not sill <= level <= sill+3:
-                continue
-            z = levels[level] + r(-.009,.009)
-            if left < u < right and sill < level < sill+3:
-                dy = .22 + chip*.027
-                z += -.13 if level == sill+1 else .13
-                tone *= .31
-            else:
-                dy = -.042 + chip*.02
+        plane = noise((x*.92+h*.13,y*.92-h*.11,h*.56))
+        grain = noise((x*4.3,y*4.3,h*2.7))
+        nick = max(0,noise((x*6,y*6,7.3)))
+        # Local spalls cut through both bevel rings and the lip of the face.
+        chip = max(0,noise((x*9.3,y*9.3,2.4))-.26)
+        spall = max(0,noise((x*2.9,y*2.9,5.1))-.22)*.102 + .081*chip
+        bevel = (.034 + .037*nick + spall, .009 + .014*nick + spall*.76,
+                 spall*.38, 0)[min(last-level,3)]
+        # Never fold the rim over the first row of interior vertices.
+        relief = max(-spacing*.84,.034*plane + .019*grain - bevel)
+        dx,dy = normals[key].normalized()*relief
+        crest = .071*noise((x*.85,y*.85,4.7)) + .018*grain - .038*nick
+        if key in normals and normals[key].length_squared:
+            crest -= spall*1.41
+        z = h + crest*max(0,(h-2)*1.36) + r(-.005,.005)
+        if gym_only and z > 0:
+            z *= height_scale.get(key,1)
+        tone = 118 + 17*plane + 10*grain - 180*spall + (12 if level >= last-1 else 0)
         index = len(verts)
         cache[key,level] = index
         verts.append((x+dx,y+dy,z))
-        colors.append(bytes((int(tone*1.04),int(tone),int(tone*.91))).hex())
+        colors.append(bytes((int(tone),int(tone*.975),int(tone*.92))).hex())
         return index
 
     for a,b in edges:
@@ -312,43 +338,17 @@ def carve_walls():
     for quad in caps:
         faces.append(tuple(vertex(p,last) for p in quad))
         faces.append(tuple(vertex(p,0) for p in reversed(quad)))
+    finish('WallShell',(0,-6,0))
 
-    for left,right,row,sill in niches:
-        center,y,z = (left+right)/16,row/8,levels[sill]
-        block('716858',(center,y,z),((right-left)*.119,.21,.062),.012,wear=1)
-        for offset in [-.15,.011,.158]:
-            skull(center+offset,y+.018,z+.031,r(.78,1.04))
-        skull(center+.076,y+.044,z+.146,.88)
-    # UV0 carries planar cutaway anchors. Move adjacent niches as one rigid
-    # surface. Sample narrow partitions along the spine to avoid twisting.
-    def anchor(x,y):
-        if -4.5 < x < -2 and -.5 < y < 2:
-            t = max(0,min(1,(y-.35)/1.17))
-            return (-3.25 + .75*t, y*t)
-        if y > 2.45:
-            for left,right,row,sill in niches:
-                if row != 22:
-                    continue
-                center = (left+right)/16
-                gap = abs(x-center) - (right-left)/16
-                if gap < .42:
-                    t = max(0,gap/.42)
-                    return (center + (x-center)*t, 3+(y-3)*t)
-        for spine in [1,3.5]:
-            if abs(x-spine) < .43:
-                t = max(0,min(1,(abs(y+.25)-2.28)/.84))
-                return (spine+(x-spine)*t,y)
-        return (x,y)
-
-    anchors = [anchor(v[0],v[1]) for v in verts]
-    for (key,level),index in cache.items():
-        anchors[index] = anchor(key[0]*.125,key[1]*.125)
-    mesh = finish('WallShell',(0,-6,0)).data
-    uv = mesh.uv_layers.new(name='Cutaway')
-    for loop in mesh.loops:
-        uv.data[loop.index].uv = anchors[loop.vertex_index]
 
 carve_walls()
+
+if gym_only:
+    import runpy
+    runpy.run_path(os.path.join(os.path.dirname(__file__), 'build_gym.py'), init_globals=globals())
+    export(False)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('Tools/Blender/Gym.blend'), compress=True)
+    sys.exit(0)
 
 # Keep other props stable when editing the wall contours.
 random.seed(317)
@@ -444,6 +444,41 @@ for x,y,h in [(-.065,.024,.219),(.015,-.026,.108),(.063,.032,.151)]:
     tube('aa9576',(x,y,.009),.045,.017,9)
     rings(fire,(x,y,h),[(0,.009,.009),(.029,.017,.017),(.082,.002,.003,.008,.001)],7)
 module('Candles')
+
+# Timber details sit just proud of the cut faces. Positive local Y faces
+# the camera after Unity places a module along a north wall.
+for i in range(9):
+    block(pick(oak),((i-4)*.123,0,1.58),(.12,.068,1.31),.009,wear=.31)
+for z in [1.035,2.13]:
+    block('50382b',(0,.044,z),(1.15,.048,.095),.005)
+    for x in [-.48,-.24,0,.24,.48]:
+        tube(metal,(x,.074,z),.018,.015,8,(90,0,0))
+block(metal,(.412,.045,1.58),(.13,.04,.16),.011)
+for j in range(10):
+    a=j*pi/5
+    b=(j+1)*pi/5
+    rod('886544',(.412+.071*cos(a),.101,1.516+.071*sin(a)),
+        (.412+.071*cos(b),.101,1.516+.071*sin(b)),.014)
+module('Shutter')
+
+for d in [-1,1]:
+    block('4b3b2e',(d*.213,.08,1.26),(.052,.054,2.53),.007,(4,0,0))
+for i in range(10):
+    h=.19+.235*i
+    tube('836345',(0,.167-h*.07,h),.023,.49,9,(0,90,0))
+module('Ladder')
+
+block('493323',(0,0,.215),(.422,.422,.427),.006)
+for i in range(5):
+    block(pick(oak),(0,(i-2)*.082,.431),(.406,.079,.019),.004)
+    block(pick(oak),((i-2)*.082,.21,.214),(.079,.02,.405),.004)
+for d in [-1,1]:
+    block('996944',(d*.207,0,.224),(.044,.452,.451),.006)
+    block('856044',(0,d*.207,.439),(.41,.044,.036),.005)
+    block('805438',(0,.222,.217+d*.182),(.422,.032,.046),.004)
+block('9d724c',(0,.23,.22),(.479,.024,.044),.004,(0,39,0))
+block('946441',(0,0,.461),(.501,.051,.023),.004,(0,0,43))
+module('Crate')
 if not delver_only:
     export(False)
 
@@ -458,237 +493,78 @@ hide,strap,edge,iron,pewter='73503b','4b3529','937058','494441','94836e'
 skin,blush,hair,beard='c58b65','ae6749','352825','78503b'
 gold,thread='c29760','d2b988'
 
-def loop(c,p,rx,ry,thickness,rot=(0,0,0),n=20):
-    points=[]
-    for i in range(n):
-        t=i*2*pi/n
-        for j in range(6):
-            a=j*pi/3
-            points.append(((rx+thickness*cos(a))*cos(t),(ry+thickness*cos(a))*sin(t),thickness*sin(a)))
-    polys=[(i*6+j,i*6+(j+1)%6,((i+1)%n)*6+(j+1)%6,((i+1)%n)*6+j) for i in range(n) for j in range(6)]
-    part(points,[tuple(reversed(f)) for f in polys],c,p,rot)
-
-def buckle(x,y,z,w=.034,h=.027):
-    for d in (-1,1):
-        block(gold,(x+d*w*.5,y,z),(.004,.006,h),.001)
-        block(gold,(x,y,z+d*h*.5),(w,.006,.004),.001)
-    rod(gold,(x,y,z),(x+w*.57,y,z),.0025)
-
-def pouch(p,w,h,c,side=1):
-    x,y,z=p
-    block(c,p,(w,.055,h),.012,wear=.27)
-    block(edge,(x,y+side*.026,z+h*.22),(w*1.03,.018,h*.52),.009,(0,3,0),.2)
-    block(strap,(x,y+side*.035,z),(.018,.012,h*.75),.003)
-    buckle(x,y+side*.044,z,.022,.017)
-
-def rag(c,levels,fray,opening=0,n=128,side=0):
-    """Pattern a torn, lined garment around the body or a single trailing panel."""
-    count=n+1
-    folds=5 if side else 11
-    points=[]
-    # Make isolated long tears between clusters of small bites and hanging threads.
-    bites=[r(-.12,.17) for i in range(count)]
-    for j in range(n//7):
-        centre=random.randrange(2,n-2)
-        depth=r(.17,1.05)
-        for k in (-1,0,1):
-            bites[centre+k]+=depth*(.23 if k else 1)
-    if not opening and not side:
-        bites[-1]=bites[0]
-    for row,(z,rx,ry,drop) in enumerate(levels):
-        v=row/(len(levels)-1)
-        for i in range(count):
-            u=i/n
-            a=opening+(2*pi-2*opening)*u
-            wave=u*folds*2*pi+1.1*v+.38*sin(17*u)
-            crease=(.06*sin(wave)+.025*sin(wave*2+.7)+.018*cos(47*u-2*v))*(1-.63*v)
-            tear=fray*(bites[i]+.39*sin(17*u)+.21*cos(39*u)+.26*sin(9*u+1))*max(0,1-2*v)**2
-            if side:
-                x=side*(.003+rx*u)
-                y=ry-.155*u*u+crease*.41
-                h=z+drop*(u**2)+tear
-            else:
-                x=rx*sin(a)*(1+crease)
-                y=-ry*cos(a)*(1+crease)
-                h=z-drop*(1-cos(a))*.5+tear
-            points.append((x,y,h))
-    # Wind each panel outwards. Keep the two layers separate at the holes.
-    size=len(points)
-    lining=[(x*.984,y-.004 if side else y*.984,z+.001) for x,y,z in points]
-    faces=[]
-    for i in range(n):
-        for j in range(len(levels)-1):
-            a=i+j*count
-            if j==0 and bites[i]>.15 and r(0,1)<.13:
-                continue
-            q=(a,a+1,a+count+1,a+count)
-            if side>0:
-                q=q[::-1]
-            faces.extend((q,tuple(k+size for k in q[::-1])))
-        faces.append((i+1,i,i+size,i+size+1))
-    part(points+lining,faces,c,(0,0,0),(0,0,0))
-    colors[-size:]=['514b43']*size
-    for i in range(count):
-        colors[-2*size+i]=pick([hem,hem,'907963','7b6651'])
-        if r(0,1)>.56:
-            x,y,z=points[i]
-            rod(pick([hem,thread,c]),(x,y,z+.003),(x+r(-.004,.004),y,z-r(.006,.026)),.0009,4)
-
-def fit(obj,x,y,z):
-    for v in obj.data.vertices:
-        v.co=Vector((v.co.x*x,v.co.y*y,v.co.z*z))
-    obj.data.update()
-    return obj
-
-# A fitted doublet under a belt and crossed harness.
-
-rings(wool,(0,0,0),[(-.052,.137,.094),(.11,.114,.081),(.264,.164,.099),(.31,.106,.066)],16,noise=.036)
-tube(skin,(0,0,.345),.047,.118)
-rings(strap,(0,0,0),[(.023,.143,.11),(.071,.14,.106)],18)
-buckle(0,-.112,.048,.057,.042)
-pouch((-.092,-.088,.019),.084,.092,hide,-1)
-pouch((.11,-.066,.034),.073,.07,canvas,-1)
-for d in (-1,1):
-    block(strap,(.09*d,-.079,.192),(.032,.026,.26),.005,(0,d*10,0))
-    buckle(.084*d,-.095,.152,.036,.027)
-    rod(pewter,(.086*d,-.09,.239),(0,-.117,.151),.005)
-loop(gold,(0,-.119,.155),.016,.016,.004,(90,0,0))
-fit(finish('Doublet',parent=body),1.24,1.32,1.76)
-rag('71685d',[(-.332,.235,.195,.04),(-.209,.208,.182,.039),(-.057,.195,.151,.022),
-    (.044,.167,.134,0),(.085,.153,.123,0)],.091,.13,192)
+# Broad shapes with a few bright landmarks readable from the overhead view.
+# The joints and clip bindings are shared with the original traveller.
+rings(wool,(0,0,0),[(-.075,.17,.13),(.15,.16,.12),(.45,.22,.145),(.56,.17,.115)],10)
+tube(skin,(0,0,.62),.079,.21)
+tube(strap,(0,0,.094),.18,.068)
+block(gold,(0,-.179,.094),(.078,.02,.055),.007)
+finish('Doublet',parent=body)
+rings('474641',(0,0,0),[(-.212,.222,.175),(-.176,.224,.177),(.08,.171,.143)],10)
 skirt=finish('Coattails',parent=body)
-# A split, uneven stole over a longer, darker underlayer.
-rag('645949',[(-.232,.346,.199,.092),(-.141,.327,.185,.054),(-.044,.304,.167,.038),(.034,.12,.112,0)],.075,.26)
-rag(linen,[(-.178,.358,.209,.118),(-.096,.339,.195,.077),(-.016,.303,.181,.046),
-    (.035,.227,.162,.012),(.068,.106,.114,0)],.086,.16,192)
-for i in range(4):
-    loop(['383732','585850','504e41','3e403a'][i],(0,-.017,.009+i*.022),
-        .133-i*.008,.138-i*.007,.03,(16-i*3,i*9-10,0),34)
-oval(gold,(.119,-.112,-.039),.019,.011,.018)
+rings('8c4931',(0,0,0),[(-.121,.305,.175),(-.054,.288,.18),(.028,.158,.15),(.087,.128,.123)],12)
 mantle=finish('Mantle',(0,0,.535),body)
 tails=[]
 for d in (-1,1):
-    rag('746959',[(-1.003,.282,.229,.147),(-.789,.258,.212,.088),(-.481,.226,.139,.058),
-        (-.236,.221,.092,.032),(0,.164,.035,0)],.11,n=78,side=d)
+    block('713827',(d*.099,.066,-.326),(.199,.043,.66),.016,(10,d*-5,0))
     tails.append(finish('Cape'+('R' if d<0 else 'L'),(0,.085,.515),body))
 
+block(hide,(0,.213,.217),(.36,.185,.355),.04)
+block(edge,(0,.299,.294),(.36,.05,.143),.021)
+tube('a98c65',(0,.216,.44),.085,.459,10,(0,90,0))
+for d in (-1,1):
+    tube(strap,(d*.128,.216,.44),.089,.041,10,(0,90,0))
+    block(strap,(d*.128,.322,.214),(.038,.018,.304),.007)
+pack=finish('Rucksack',parent=body)
 
-# Canvas pack, two buckled straps, a rolled blanket, coil of rope and flask.
-block('7f684c',(0,.174,.14),(.288,.16,.302),.031,wear=.26)
-block('a48866',(0,.244,.145),(.279,.05,.255),.022,wear=.24)
-block('b49a74',(0,.266,.229),(.285,.034,.099),.016,wear=.23)
-for d in (-1,1):
-    x=.092*d
-    block(strap,(x,.275,.154),(.028,.016,.31),.005)
-    block(hide,(x,.288,.226),(.022,.012,.166),.004)
-    buckle(x,.297,.181)
-    for i in range(4):
-        oval(pewter,(x,.296,.206+i*.016),.0026,.002,.003,n=5)
-    rod(strap,(x,.275,.297),(x,.235,.375),.014)
-    block(strap,(d*.147,.19,.147),(.018,.134,.031),.005)
-pouch((-.073,.288,.085),.132,.124,hide)
-pouch((.143,.208,.05),.091,.118,'625c50')
-tube('554b47',(0,.186,.353),.077,.369,20,(0,90,0))
-for d in (-1,1):
-    tube(hair,(d*.185,.186,.353),.065,.005,16,(0,90,0))
-    for j in range(32):
-        def coil(k):
-            a=k*.52
-            rad=.009+k*.00172
-            return (d*.19,.186+rad*sin(a),.353+rad*cos(a))
-        rod('786b5d',coil(j),coil(j+1),.008,6)
-    tube(hide,(d*.095,.186,.353),.082,.031,18,(0,90,0))
-    buckle(d*.095,.268,.354,.032,.021)
-for j in range(4):
-    loop(['b48b55','977446'][j%2],(-.16-j*.009,.187,.184),.048,.107-j*.004,.009,(90,j*4-7,90))
-for j in range(4):
-    rod(strap,(-.203,.176,.24+j*.008),(-.138,.176,.24+j*.008),.006)
-rod(thread,(-.169,.179,.235),(-.19,.224,.023),.006)
-rod(hide,(.091,.29,.198),(.088,.318,.138),.011)
-oval('655e53',(.092,.315,.092),.044,.035,.054)
-tube(pewter,(.092,.315,.144),.022,.031)
-loop(gold,(.092,.315,.166),.016,.016,.004,(90,0,0))
-pack=fit(finish('Rucksack',parent=body),1.36,1.39,1.66)
+# A dark iron cap, a simple face in shadow and a brass candle socket.
+oval(skin,(0,-.023,-.026),.136,.139,.161)
+rings(beard,(0,-.031,0),[(-.211,.045,.065,0,-.067),(-.121,.118,.139),(-.049,.138,.143)],10)
+block(hair,(0,-.154,.001),(.19,.035,.045),.012)
+block(skin,(0,-.176,-.019),(.045,.044,.061),.012)
+rings(iron,(0,0,0),[(.006,.159,.171),(.063,.161,.169),(.15,.111,.114),(.183,.044,.048)],12)
+rings(pewter,(0,0,0),[(.013,.191,.21),(.03,.192,.21),(.055,.155,.167)],12)
+block(iron,(0,-.169,.078),(.091,.143,.03),.008)
+head=finish('Head',(0,-.043,.731),body)
+tube(gold,(0,0,.01),.059,.02)
+tube('ffdfac',(0,0,.071),.028,.105,10)
+tube(hair,(0,0,.13),.005,.019,6)
+lamp=finish('Candle',(0,-.217,.09),head)
+# Three lifted tongues share the same root. Their silhouette stays
+# asymmetric in the overhead view even when the carrier turns around.
+ember_phase={}
+rings(fire,(0,0,0),[(0,.013,.012),(.048,.056,.052),(.105,.068,.061),
+      (.157,.052,.044,.014,-.01),(.208,.039,.028,-.005,-.026),
+      (.248,.028,.018,-.029,-.035),(.284,.014,.012,-.018,-.044),
+      (.32,.002,.002,.005,-.067)],10)
+for sign in [-1,1]:
+    rings(fire,(sign*.027,0,.033),[(0,.011,.013),(.046,.032,.028,sign*.015,0),
+          (.097,.023,.020,sign*.037,-.01),(.163+sign*.025,.002,.002,sign*.043,-.043)],7)
+for i in range(7):
+    start=len(verts)
+    rings(fire,(0,0,0),[(-.013,.002,.002),(0,.009,.008),(.023,.001,.001)],5)
+    for vertex in range(start,len(verts)):
+        ember_phase[vertex]=(i+1)/7
 
-# A narrow jaw, hollow cheeks, heavy eyebrows and a long, angular nose.
-rings(skin,(0,0,0),[(-.082,.036,.041,0,-.046),(-.054,.067,.066,0,-.021),
-    (-.026,.067,.077,0,-.013),(-.012,.076,.085,0,-.008),(.012,.081,.088),(.066,.081,.086),(.098,.061,.071)],32)
-rings(beard,(0,0,0),[(-.09,.033,.036,0,-.05),(-.075,.05,.048,0,-.04),(-.05,.066,.059,0,-.028)],13,noise=.07)
-oval(skin,(0,-.08,-.069),.032,.015,.013)
-rings('d0956d',(0,-.087,0),[(-.031,.015,.019,0,-.015),(-.02,.019,.022,0,-.022),(.024,.01,.011)],13)
-oval('995f48',(0,-.089,-.052),.024,.006,.005)
-rod('603831',(-.025,-.09,-.049),(.014,-.094,-.046),.003)
-oval(hair,(0,.032,.012),.096,.088,.091)
-for d in (-1,1):
-    oval(blush,(.081*d,-.005,-.014),.018,.021,.033)
-    oval(beard,(d*.036,-.08,.007),.026,.007,.012,(0,d*-12,0))
-    oval('211917',(d*.035,-.088,.006),.015,.005,.006)
-    oval('f2c99a',(d*.032,-.093,.008),.003,.002,.002,n=5)
-    rod(hair,(d*.013,-.092,.015),(d*.059,-.074,.024),.009)
-    for j in range(20):
-        a=j*.128-.92
-        rings(pick([hair,'50372b','442f24']),(.078*d*cos(a),.094*sin(a),.027),
-            [(-r(.052,.15),.0008,.001,d*.02,r(-.038,.036)),(-.048,.008,.01,d*.008,.005),(-.009,.013,.013),(.037,.017,.015)],8)
-# Beaten kettle hat with a scalloped lip, leather binding and rivets.
-rings('625a50',(0,0,0),[(.018,.174,.182),(.023,.18,.19),(.031,.166,.178),(.058,.119,.132),
-    (.092,.112,.12),(.117,.105,.114),(.138,.091,.099),(.156,.066,.067),(.166,.047,.05),(.17,.032,.034)],56,noise=.006)
-loop(pewter,(0,0,.023),.178,.187,.004,n=56)
-rings(strap,(0,0,0),[(.059,.124,.135),(.085,.119,.13)],44)
-for j in range(12):
-    a=j*pi/6
-    oval(gold,(.12*cos(a),.133*sin(a),.073),.006,.006,.006,n=6)
-oval(pewter,(0,0,.17),.016,.017,.009)
-buckle(-.055,-.121,.072,.036,.027)
-block(iron,(0,-.149,.062),(.036,.104,.018),.005)
-head=fit(finish('Head',(0,-.043,.731),body),1.10,1.19,1.26)
-tube(iron,(0,0,.01),.061,.012,16)
-loop(gold,(0,0,.016),.059,.059,.004)
-rings('f9deb0',(0,0,0),[(.015,.037,.036),(.026,.029,.028),(.102,.026,.026),(.113,.023,.022)],13,noise=.071)
-for j in range(10):
-    a=j*pi/5
-    h=r(.009,.051)
-    oval('ffeac0',(.025*sin(a),.025*cos(a),.112-h*.5),.006,.006,h*.57,n=6)
-    if j%3==0:
-        oval('ffedc5',(.058*sin(a),.058*cos(a),.012),.006,.007,r(.013,.029),n=6)
-rod(hair,(0,0,.108),(.006,0,.13),.003)
-lamp=fit(finish('Candle',(0,-.217,.09),head),1.06,1.06,1.17)
-rings(fire,(0,0,0),[(0,.009,.009),(.021,.019,.018),(.044,.014,.013,.004,0),(.08,.001,.001,-.005,.003)],9)
 finish('Flame',(0,0,.139),lamp)
 
-# Soft breeches, narrow wrapped shins and worn leather shoes.
 for side,d in [('L',1),('R',-1)]:
-    rings('5e5143',(0,0,0),[(-.425,.072,.077),(-.382,.098,.113),(-.341,.091,.102),
-        (-.306,.105,.114),(-.26,.092,.108),(-.16,.093,.092),(.028,.087,.093)],26,noise=.052)
+    rings('51483e',(0,0,0),[(-.449,.067,.071),(-.354,.09,.094),(-.11,.099,.111),(.035,.087,.09)],9)
     thigh=finish('Thigh'+side,(d*.093,0,0),body)
-    rings('ae997c',(0,0,0),[(-.39,.043,.045),(-.235,.046,.048),(-.165,.052,.059),
-        (-.107,.057,.063),(.025,.069,.073)],20)
-    for j in range(8):
-        tube(pick(['93826a','aa967d','b19f82']),(0,0,-.113-.022*j),.059-j*.0014,.021,20,(0,8*d,0))
-    rings('685842',(0,0,0),[(-.109,.064,.071),(-.091,.084,.085),(-.062,.081,.082),
-        (-.04,.094,.093),(.04,.081,.085)],24,noise=.072)
+    rings(hide,(0,0,0),[(-.415,.057,.058),(-.122,.079,.081),(.035,.075,.075)],9)
+    tube(edge,(0,0,-.106),.086,.059,9)
     shin=finish('Shin'+side,(0,0,-.412),thigh)
-    block('302725',(0,-.049,-.071),(.146,.279,.035),.014,wear=.15)
-    block('584335',(0,-.061,-.036),(.143,.259,.07),.031,wear=.27)
-    oval('624832',(0,-.037,.001),.065,.104,.065,(20,0,0),18)
-    tube(strap,(0,0,.025),.067,.096,20)
-    rings('73553d',(0,0,0),[(.045,.071,.071),(.082,.08,.08),(.127,.083,.086)],19,noise=.05)
-    for j in range(5):
-        rod(edge,(-.054,-.074-j*.021,.035-j*.008),(.054,-.064-j*.021,.035-j*.008),.006)
-    buckle(.046,-.057,.079)
+    block('302725',(0,-.049,-.07),(.146,.279,.038),.014)
+    block('584335',(0,-.051,-.017),(.142,.26,.105),.037)
+    tube(hide,(0,0,.048),.074,.12,9)
     finish('Boot'+side,(0,0,-.39),shin)
-    rings('6f6a61',(0,0,0),[(-.35,.07,.081),(-.30,.078,.082),(-.278,.087,.09),
-        (-.246,.077,.081),(-.157,.092,.096),(-.043,.088,.092),(.052,.053,.054)],24,noise=.05)
+    rings('6f6a61',(0,0,0),[(-.355,.067,.073),(-.239,.086,.091),(-.056,.099,.098),(.067,.065,.067)],9)
     upper=finish('Arm'+side,(d*.188,0,.529),body)
-    rag('857a69',[(-.259,.103,.106,.078),(-.174,.094,.092,.039),
-        (-.122,.082,.084,0),(-.047,.087,.088,0),(.04,.073,.075,0)],.065,n=92)
-    tube(wool,(0,0,-.165),.057,.183,18)
-    tube(hide,(0,0,-.252),.054,.031,18)
+    rings(hide,(0,0,0),[(-.331,.048,.048),(-.15,.063,.071),(.035,.073,.075)],9)
+    tube(edge,(0,0,-.104),.075,.046,9)
     fore=finish('Forearm'+side,(0,0,-.32),upper)
-    oval(skin,(0,.022,0),.044,.034,.057,n=18)
-    for j in range(4):
-        oval(skin,(-d*.009,-.017,.032-j*.022),.041,.016,.012,(0,0,d*-14),n=11)
-        oval(blush,(-d*.038,-.012,.03-j*.022),.012,.021,.011,n=10)
-    oval(skin,(-d*.042,.002,.023),.016,.025,.038,(30,d*16,0),n=14)
+    oval(strap,(0,0,0),.059,.052,.075,n=8)
+    oval(hide,(-d*.041,-.028,.019),.025,.023,.04,n=7)
     finish('Grip'+side,(0,0,-.327),fore)
 
 # Ten international feet from cap to ferrule. The local +X end in Unity is the tip.

@@ -3831,7 +3831,7 @@ Transform:
   m_GameObject: {fileID: 1592360750}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4.25, y: -2.05, z: 0}
+  m_LocalPosition: {x: -4.08, y: -1.57, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3942,6 +3942,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0c98acf5cda1846abb7c3d050340b4a7, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.Delver3D
+  silhouette: {fileID: 4800000, guid: de2feeacf40b479d88c72472fe862850, type: 3}
+  proportions:
+    bodyScale: 0.81
+    legLength: 1
+    torsoLength: 1
+    armLength: 1.03
+    legThickness: 0.87
+    torsoThickness: 0.84
+    armThickness: 0.84
+    headSize: 0.86
   model: {fileID: -8679921383154817045, guid: 6f6f290cb73d749c6ba9a42d57c6608c, type: 3}
   flame: {fileID: 670459077}
   motion:
@@ -5045,8 +5055,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2026328699}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0.2079117, w: 0.9781476}
-  m_LocalPosition: {x: -3.62, y: -2.22, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: -0.08715574, w: 0.9961947}
+  m_LocalPosition: {x: -3.23, y: -1.38, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10768,7 +10778,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OsrDungeon.CameraFollow
   target: {fileID: 1592360755}
   smoothTime: 0.12
-  zoom: 2.85
+  zoom: 3.98
   scrollWheelZoom: 1
   scrollStep: 0.12
 --- !u!1660057539 &9223372036854775807

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace OsrDungeon
 {
     /// <summary>
-    /// Keeps an orthographic camera centred on a target with light smoothing (snaps on start)
+    /// Keeps the camera centred on a target with light smoothing (snaps on start)
     /// and controls its zoom: the Zoom field (also live in Play mode) or the mouse wheel.
     /// </summary>
     [DefaultExecutionOrder(-100)] // Update the view before the pointer and movement read its axes.
@@ -19,51 +19,31 @@ namespace OsrDungeon
         [Tooltip("Zoom change per mouse wheel notch, as a fraction of the current zoom.")]
         [SerializeField, Range(0.02f, 0.5f)] private float scrollStep = 0.12f;
 
+        private const float BoardDistance = 24f;
         private const float MinZoom = 1.5f;
         private const float MaxZoom = 30f;
 
         private Camera view;
         private Vector3 velocity;
         private Bounds? boardBounds;
-        private float turnSpeed;
-        internal bool Dragging { get; private set; }
+        private bool followHall;
 
-        internal void EnableOrbit(Bounds bounds)
+        internal void FrameBoard(Bounds bounds, bool hall = false)
         {
             boardBounds = bounds;
-            transform.rotation = Quaternion.AngleAxis(-31f, Vector3.forward) * Quaternion.Euler(-44f, 0, 0);
+            followHall = hall;
+            transform.rotation = Quaternion.Euler(-24f, 0, 0);
+            view.orthographic = false;
+            ApplyZoom();
         }
 
-        internal Vector2 BoardMovement(Vector2 input)
+        private void ApplyZoom()
         {
-            Vector2 right = transform.right;
-            return right * input.x + Vector2.Perpendicular(right) * input.y;
-        }
-
-        private void Update()
-        {
-            if (!boardBounds.HasValue || target == null)
-                return;
-
-            var keyboard = Keyboard.current;
-            float axis = Gamepad.current?.rightStick.ReadValue().x ?? 0f;
-            if (keyboard != null)
-                axis += keyboard.xKey.ReadValue() - keyboard.zKey.ReadValue();
-
-            turnSpeed = Mathf.MoveTowards(turnSpeed, Mathf.Clamp(axis, -1f, 1f) * 105f, 950f * Time.deltaTime);
-            float degrees = turnSpeed * Time.deltaTime;
-            var mouse = Mouse.current;
-            Dragging = mouse != null && mouse.middleButton.isPressed;
-            if (Dragging)
-                degrees += mouse.delta.ReadValue().x * .24f;
-
-            // Rotate the camera arm immediately. Smoothing the arm itself would
-            // pull the player off screen during fast turns.
-            if (degrees != 0f)
-            {
-                transform.RotateAround(target.position, Vector3.forward, degrees);
-                velocity = Quaternion.AngleAxis(degrees, Vector3.forward) * velocity;
-            }
+            // Keep zoom in metres at the focus plane for either projection.
+            if (boardBounds.HasValue)
+                view.fieldOfView = 2f * Mathf.Atan(zoom / BoardDistance) * Mathf.Rad2Deg;
+            else
+                view.orthographicSize = zoom;
         }
 
         private void Awake()
@@ -85,7 +65,7 @@ namespace OsrDungeon
                 transform.position = TargetPosition();
         }
 
-        private void LateUpdate()
+        private void Update()
         {
             if (scrollWheelZoom && Mouse.current != null && Application.isFocused)
             {
@@ -96,7 +76,7 @@ namespace OsrDungeon
                     zoom = Mathf.Clamp(zoom * Mathf.Pow(1f - scrollStep, Mathf.Clamp(notches, -3f, 3f)), MinZoom, MaxZoom);
             }
 
-            view.orthographicSize = zoom;
+            ApplyZoom();
 
             if (target != null)
                 transform.position = Vector3.SmoothDamp(transform.position, TargetPosition(), ref velocity, smoothTime);
@@ -108,18 +88,24 @@ namespace OsrDungeon
             if (boardBounds is Bounds board)
             {
                 // Bias the framing towards the room near an edge, retaining space for the pointer.
-                float x = Mathf.Max(0, board.extents.x - zoom * view.aspect * .74f);
+                float x = Mathf.Max(0, board.extents.x - zoom * view.aspect * .59f);
                 float y = Mathf.Max(0, board.extents.y - zoom / transform.forward.z * .72f);
                 focus.x = Mathf.Clamp(focus.x, board.center.x - x, board.center.x + x);
                 focus.y = Mathf.Clamp(focus.y, board.center.y - y, board.center.y + y);
-                // A rotated view projects both board axes onto the same screen edge.
+                // Limit the edge bias to keep the traveller in view.
                 focus = Vector3.MoveTowards(target.position, focus, zoom * .44f * Mathf.Min(1, view.aspect));
-                // At close zoom frame the whole figure, including the candle.
-                focus.z -= Mathf.Lerp(.87f, .34f, Mathf.InverseLerp(MinZoom, 3f, zoom));
+                // Let the north rim enter the wider view without pushing
+                // the traveller below the bottom margin along the south wall.
+                float wide = Mathf.InverseLerp(2.8f, 3.78f, zoom);
+                float roomCentre = board.center.y + .21f + (target.position.y - board.center.y) * .19f;
+                if (!followHall) focus.y = Mathf.Lerp(focus.y, roomCentre, wide);
+                focus.y = Mathf.Min(focus.y, target.position.y + zoom * .48f);
+                // Frame the height of the traveller and the visible wall above the floor.
+                focus.z -= Mathf.Lerp(.87f, 1.35f, Mathf.InverseLerp(MinZoom, 3f, zoom));
             }
 
             Vector3 forward = transform.forward;
-            float depth = (focus.z - transform.position.z) / forward.z;
+            float depth = boardBounds.HasValue ? BoardDistance : (focus.z - transform.position.z) / forward.z;
             return focus - forward * depth;
         }
     }
